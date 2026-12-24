@@ -38,6 +38,7 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
     g.ground_color = xyz(b, 14)
     g.sun = xyz(b, 17)
     g.fog = b[20]
+    g.peer_on = false
     g.active = false
     g.progress = 0
     g.secondary = 0.0

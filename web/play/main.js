@@ -302,7 +302,7 @@ async travel(zone){
       if(b[O.notice]===Msg.book)this.open('gear');
       if(b[O.notice]===Msg.chat)this.open('contact');
       if(b[O.notice]===Msg.ready&&this.lastEnd===b[O.end])this.open(b[O.end]===F.end?'ending':'result');
-      if(b[O.notice]===Msg.move||b[O.notice]===Msg.jumper)this.partner?.sync();
+      if([Msg.move,Msg.jumper,Msg.installed,Msg.weight].includes(b[O.notice]))this.partner?.sync();
       if(this.paused&&b[O.notice]!==Msg.chat)this.menu.note?.(this.hud.toast);
     }
     if(b[O.size]!==this.lastSize){

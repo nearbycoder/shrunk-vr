@@ -23,7 +23,8 @@ export function description(text,type){
 }
 export function validPacket(packet){
   return Array.isArray(packet)&&packet.length===11&&packet.every(v=>Number.isFinite(v)&&Math.abs(v)<65536)&&
-    Number.isInteger(packet[0])&&!!rooms[packet[0]]&&packet[9]>=-1&&packet[9]<3&&Number.isInteger(packet[9]);
+    Number.isInteger(packet[0])&&!!rooms[packet[0]]&&packet[9]>=-1&&packet[9]<3&&Number.isInteger(packet[9])&&
+    packet.slice(6,9).every(v=>Number.isInteger(v)&&v>=0)&&Number.isInteger(packet[10])&&packet[10]>=0&&packet[10]<=16;
 }
 function ice(pc){
   if(pc.iceGatheringState==='complete')return Promise.resolve();
@@ -152,7 +153,7 @@ export class Partner {
     this.pulse=setInterval(()=>{if(!this.ready)post('hello')},1000);
   }
   async direct(offer){
-    this.clear();this.set('starting');
+    this.clear();this.guest=false;this.set('starting');
     if(!window.RTCPeerConnection){this.end('Direct connections are unavailable in this browser.');return}
     this.host=!offer;
     const pc=this.pc=new RTCPeerConnection({iceServers:[]});
@@ -216,8 +217,12 @@ export class Partner {
     if(roomChanged){
       const status=document.getElementById('signal-region');
       if(status)status.textContent=this.roomName();
-      if(same&&this.host){
-        for(let i=0;i<3;i++)this.send(i);
+      if(same){
+        // Only the host resends ordinary switches. A completed fixture on
+        // either radio is permanent, so both sides offer their catches.
+        const room=data[0],latches=[6,8,10,11].includes(room);
+        const repaired=Boolean(sim.state[O.cleared]&(1<<room));
+        for(let i=0;i<3;i++)if(this.host||repaired||(latches&&this.values[i]>0))this.send(i);
       }
     }
   }
@@ -232,6 +237,6 @@ export class Partner {
   step(dt){
     if(!this.ready)return;
     this.time+=dt;
-    if(this.time>=.071){this.time=0;this.send()}
+    if(this.time>=.071){this.time=0;this.sync();this.send()}
   }
 }

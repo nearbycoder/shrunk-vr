@@ -150,3 +150,40 @@ for(let zone=0;zone<6;zone++)test('Find, enter, leave and revisit the postal pas
   assert.equal(p.b[O.nextZone],next);
   p.close();
 });
+function exchange(to,from,slot=-1){
+  const b=from.b,z=b[O.zone];
+  to.s.send(6,[z,...from.here,from.s.yaw,b[O.factor],b[O.cleared],b[O.cores],b[O.secrets],slot,slot<0?0:b[L.systems+z*4+slot]]);
+}
+test('Two radios can each contribute a seed without stealing a held weight',async t=>{
+  const a=await player(Mode.coop,6),b=await player(Mode.coop,6);
+  t.after(()=>{a.close();b.close()});
+  weigh(a,0);weigh(b,1);
+  exchange(a,b,1);exchange(b,a,0);
+  for(const p of [a,b]){
+    p.wait(.78);solved(p);
+    assert.equal(p.b[O.progress],2);
+  }
+  a.walk(0,4.2).walk(0,-7.25);readLetter(a);
+  exchange(b,a);
+  assert.equal(b.visible(b.find(K.secret)),false);
+});
+test('Shared repairs spend materials only on the contributing explorer',async t=>{
+  const a=await player(Mode.coop,8),b=await player(Mode.coop,8);
+  t.after(()=>{a.close();b.close()});
+  a.walk(0,16.49);
+  for(const n of a.nodes.filter(n=>n.kind===K.resource&&n.sub===Item.string))a.use(n);
+  a.walk(0,11.649).use(a.find(K.control,0)).use(a.find(K.control,2));
+  b.walk(0,13.398).use(b.find(K.resource,Item.button)).use(b.find(K.control,1));
+  exchange(a,b,1);exchange(b,a,0);exchange(b,a,2);
+  for(const p of [a,b]){
+    p.wait(.789);solved(p);
+    assert.equal(p.b[O.progress],3);
+    assert.equal(p.b[L.inventory+Item.string]+p.b[L.inventory+Item.button],0);
+  }
+  const c=await player(Mode.coop,8);
+  t.after(()=>c.close());
+  exchange(c,a);
+  for(let i=0;i<3;i++)exchange(c,a,i);
+  c.wait(.113);solved(c,3);
+  assert.equal(c.b[O.progress],3,'A player joining late should see the installed ropes');
+});

@@ -138,6 +138,7 @@ fn Game.cooperate(mut g: Game, c: [f32]) {
     g.peer_on = c.len() >= 11 && c[0] == g.p.zone.to_f32()
     if c.len() < 11 { return }
     for i in 0..11u64 { if !c[i].is_finite() || c[i].abs() > 65535.0 { g.peer_on = false; return } }
+    if c[0] < 0.0 || c[0] >= g.room_count.to_f32() || c[0].to_u32().to_f32() != c[0] { g.peer_on = false; return }
     g.peer_goal = xyz(c, 1)
     g.peer_turn = c[4]
     if !connected || g.peer.distance(g.peer_goal)>8.0 { g.peer = g.peer_goal; g.peer_yaw = g.peer_turn }
@@ -150,17 +151,40 @@ fn Game.cooperate(mut g: Game, c: [f32]) {
     g.p.cleared |= mask & clip(c[6],0.0,65535.0).to_u32()
     g.p.cores |= (bit(g.zone_count)-1) & clip(c[7],0.0,65535.0).to_u32()
     g.p.secrets |= mask & clip(c[8],0.0,65535.0).to_u32()
+    if has(g.p.secrets,10) && !has(old_notes,10) {
+        g.p.gear |= bit(GEAR_LAMP)
+        g.p.levels[GEAR_LAMP.to_u64()] = std.num.max(1u32,g.p.levels[GEAR_LAMP.to_u64()])
+    }
     if g.p.cores != old_parts || g.p.secrets != old_notes || g.p.cleared != old_repaired {
         if g.p.solved() && !solved { g.p.set_system(3,3); g.work = 1.0 }
         g.tell(MSG_FIXED,g.puzzle,3)
         g.change()
     }
-    if g.peer_on && !g.p.solved() && c[9] >= 0.0 && c[9] < 3.0 {
+    let peer_solved = has(clip(c[6],0.0,65535.0).to_u32(),g.p.zone)
+    if g.peer_on && (!g.p.solved() || peer_solved) && c[9] >= 0.0 && c[9] < 3.0 && c[10] >= 0.0 && c[10] < 16.0 {
         let channel = c[9].to_u32()
+        let value = c[10].to_u32()
+        if c[9] != channel.to_f32() || c[10] != value.to_f32() { return }
+        if g.puzzle == 6 && channel < 2 && value > 0 && value <= 2 && g.p.system(channel) == 0 && g.p.system(1-channel) != value {
+            // Only agree on a settled seed. Never teleport a remote hand or
+            // attach both seeds to the same pan when packets cross.
+            for i in 0..g.nodes.len() {
+                let n = g.nodes[i]
+                if n.kind == KIND_LOOSE && n.tag == channel && g.held != i.to_u32() {
+                    g.p.set_system(channel,value)
+                    g.change()
+                    break
+                }
+            }
+        }
+        if g.puzzle == 11 && value == 1 && g.p.system(channel) == 0 {
+            g.p.set_system(channel,1)
+            g.change()
+        }
         for i in 0..g.nodes.len() {
             let n = g.nodes[i]
             if n.kind == KIND_CONTROL && n.sub == channel && c[10] >= 0.0 && c[10] < n.amount {
-                let value = c[10].to_u32()
+                if (g.puzzle == 8 || g.puzzle == 10) && value == 0 { break }
                 if g.p.system(channel) == value { break }
                 g.p.set_system(channel,value)
                 g.nodes[i].state = value.to_f32()
