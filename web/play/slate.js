@@ -99,7 +99,7 @@ export class Slate {
     this.strip=new Ink(1160,194);
     this.page='';this.selection={gear:0,build:0,items:Item.seed,scale:1,wildlife:0,settings:0};
     this.cache='';this.images={};
-    for(const name of ['item','gear','animal','build','portraits']){
+    for(const name of ['item','gear','animal','build','core','portraits']){
       const img=this.images[name]=new Image();
       img.onload=()=>this.dirty=true;
       img.src='../art/'+name+'.webp';
@@ -221,7 +221,9 @@ export class Slate {
     if(page==='journal'){
       v.text(task(sim,g.hud.pinned),49,190,40,gold,700,condensed);
       v.prose(this.hint?r.hint:signal(sim),49,263,1195,5,33,cream);
-      v.prose(has(b[O.secrets],r.id)?r.secret:r.intro,49,484,1196,4);
+      const part=has(b[O.cores],r.id);
+      if(part)v.art('core',r.id,1137,490,216);
+      v.prose(has(b[O.secrets],r.id)?r.secret:part?r.story:r.intro,49,464,part?921:1196,4);
       v.art('portraits',r.id,95,666,86);
       v.text(r.friend+'   /   '+(has(b[O.errands],r.id)?'Favour complete':r.favor),166,666,27,gold,700,font,'left',750);
       v.choice('pin/'+FAVOUR,940,628,290,74,'Track','target');

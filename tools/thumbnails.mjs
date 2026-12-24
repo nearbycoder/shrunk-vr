@@ -15,7 +15,7 @@ try{
     const {Item,Build,Gear,Species}=await import('./schema.js');
     const stage=await Stage.create(document.createElement('canvas'),{alpha:true,xrCompatible:false,shadows:512});
     window.paint=async (type,d,cols)=>{
-      const n=Object.keys(({item:Item,animal:Species,gear:Gear,build:Build})[type]).length;
+      const n=type==='core'?6:Object.keys(({item:Item,animal:Species,gear:Gear,build:Build})[type]).length;
       const atlas=document.createElement('canvas');
       atlas.width=d*cols;atlas.height=d*Math.ceil(n/cols);
       const ctx=atlas.getContext('2d',{alpha:true});
@@ -31,7 +31,9 @@ try{
     };
   });
   mkdirSync('.work',{recursive:true});
-  for(const type of ['item','animal','gear','build']){
+  const requested=process.argv.slice(2);
+  for(const type of ['item','animal','gear','build','core']){
+    if(requested.length&&!requested.includes(type))continue;
     const [encoded,png]=await page.evaluate(t=>window.paint(t,t==='animal'?448:360,4),type);
     writeFileSync('web/art/'+type+'.webp',Buffer.from(encoded,'base64'));
     writeFileSync('.work/'+type+'.png',Buffer.from(png,'base64'));

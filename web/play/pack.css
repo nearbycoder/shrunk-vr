@@ -271,3 +271,10 @@
   .dialogue blockquote{font-size:16px}
   .dialogue .hint{margin:12px 0}
 }
+.sockets{display:flex;gap:7px;align-items:center;margin:15px 0}
+.socket{width:calc((100% - 35px) / 6);display:grid;place-items:center;aspect-ratio:1;background:#07191094;box-shadow:inset 0 0 0 1px #f2d69828;border-radius:13px;color:#a0b0928c;font:500 14px var(--mono)}
+.socket>*{grid-area:1/1}
+.socket .thumb{width:100%;max-width:72px}
+.socket:not(:disabled):hover{background:#ffc65523;box-shadow:inset 0 0 0 1px #ffc6557e}
+.socket:disabled{cursor:default}
+.entry-person>.art-core{width:73px}

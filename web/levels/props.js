@@ -86,39 +86,9 @@ export function pickup(k,what,x,z,y=0,amount=2){
 export function supplies(k,positions){
   for(const [name,x,z,y,num] of positions)pickup(k,name,x,z,y,num);
 }
-export function core(k,x,z,y=0){
-  const n=k.node(K.core,k.room.id,[x,y+1.27,z],{name:k.room.core,half:[.87,.81,.87]});
-  bottleCap(k,[x,y,z],1.29,0x27323a);
-  k.bind(n,()=>{
-    k.part(S.ring,M.metal,brass,zero,[1.47,1.47,1.47],qx(pi/2),A.spin,1.5);
-    k.part(S.loop,M.glow,light,zero,[1.86,1.86,1.86],qx(.82),A.spin,-1.05);
-    k.part(S.pebble,M.lacquer,red,zero,.887,identity,A.float,1.82);
-    k.part(S.gem,M.glow,0xffb02c,zero,1.05,identity,A.spin,.8);
-    k.ball(zero,.57,0xfff465,M.glow);
-    k.halo(zero,2.43,0xfd8739);
-    k.halo(zero,2.43,0xfd8739,qy(pi/2));
-    for(let i=0;i<6;i++)k.part(S.gem,M.glow,0xffe277,[.76,Math.sin(i)*.59,0],.072,identity,A.orbit,1.7,i);
-  });
-  return n;
-}
-export function portal(k,zone,x,z,y=0,back=false){
-  if(!chapters[zone])return;
-  const dest=chapters[zone];
-  const n=k.node(K.exit,zone,[x,y+1.51,z],{name:dest.name,half:[1.84,1.83,1.17]});
-  k.bind(n,()=>{
-    for(const s of [-1,1]){
-      k.soft([s*1.69,0,0],[.77,3.15,.838],ink,M.lacquer);
-      k.soft([s*1.66,.3,0],[.85,1.26,.9],red,M.lacquer);
-      k.soft([s*1.25,.15,0],[.088,3.15,.23],light,M.glow);
-      for(let j=0;j<5;j++)k.soft([s*1.69,-1.36+j*.169,.449],[.538,.056,.17],steel,M.metal);
-    }
-    k.soft([0,1.93,0],[4.22,.82,1.07],0xad382f,M.lacquer);
-    k.decal([0,1.934,.548],3.624,.638,zone);
-    k.decal([0,1.934,-.548],3.624,.638,zone,qy(pi));
-    for(let i=0;i<19;i++)k.part(S.gem,M.glow,light,[Math.sin(i*9),Math.cos(i*4)*1.325,0],.044,identity,A.sparkle,1.34,i*8,18);
-    k.shadow([0,-1.51,0],5.4,3.23);
-  });
-}
+export {core} from './components.js';
+import {portal} from './gates.js';
+export {portal} from './gates.js';
 export function anchor(k,p,goal){
   const id=k.node(K.anchor,0,p,{name:'Grapple ring',half:[.896,.896,.896],goal});
   k.bind(id,()=>{

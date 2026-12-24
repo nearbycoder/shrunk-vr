@@ -82,7 +82,11 @@ export function context(sim,forXR=false){
       else if(!press)detail=step?'On':'Off';
       glyph=press?'jump':'rotate';break;
     }
-    case K.exit:verb='Travel to';glyph='map';break;
+    case K.exit:{
+      const open=phase(b,n)>.5;
+      verb=open?'Travel to':'Locked ·';glyph=open?'map':'lock';
+      if(!open)detail='Find the '+sim.room.core.toLowerCase();break;
+    }
     case K.anchor:verb='Catch';glyph='hook';break;
     case K.ride:verb='Board';glyph='arrow';break;
     case K.ladder:verb='Climb';glyph='up';break;

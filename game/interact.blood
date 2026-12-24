@@ -107,9 +107,15 @@ fn Game.select(mut g: Game) {
     if g.riding != NONE { g.action = ACT_RIDE }
 }
 
+fn Game.accessible(g: Game, zone: u32, fast: bool) -> bool {
+    if zone >= g.zone_count { return false }
+    if has(g.p.visited,zone) || g.p.infinite() { return true }
+    !fast && (zone == 0 || has(g.p.cores,zone-1))
+}
+
 fn Game.visit(mut g: Game, zone: u32, fast: bool) {
     if zone >= g.zone_count { return }
-    if !has(g.p.visited,zone) && !g.p.infinite() && (fast || (zone > 0 && !has(g.p.cores,zone - 1))) {
+    if !g.accessible(zone,fast) {
         g.tell(MSG_LOCKED,zone)
         return
     }

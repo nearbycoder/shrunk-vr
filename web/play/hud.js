@@ -15,7 +15,7 @@ const template=(cmd,name,glyph,key='',art=null,on=false)=>
 const cues=[
   [Gear.hook,'grapple','Grapple','G'],[Gear.lamp,'lamp','Firefly lamp','L'],[Gear.rover,'rover','Cap rover','V']
 ];
-const pictures={ [Msg.got]:'item',[Msg.made]:'gear',[Msg.constructed]:'build',[Msg.removed]:'build',[Msg.image]:'animal',[Msg.fed]:'animal',[Msg.bond]:'animal' };
+const pictures={ [Msg.core]:'core',[Msg.got]:'item',[Msg.made]:'gear',[Msg.constructed]:'build',[Msg.removed]:'build',[Msg.image]:'animal',[Msg.fed]:'animal',[Msg.bond]:'animal' };
 export class HUD {
   constructor(g){
     this.g=g;

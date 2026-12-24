@@ -1,5 +1,6 @@
 import { Kit, S, M, A, K, qx, qy, qz, rot, ivory, red, brass, ink, light, identity, zero, pi, tau } from './kit.js';
 import { Species, Mode, Gear, Kind, Size } from '../schema.js';
+import { component } from './components.js';
 import { model } from './animals.js';
 import { equipment, toolViews } from './tools.js';
 import { parallax } from './engine.js';
@@ -20,7 +21,9 @@ const structureViews=[
 export function plinth(type,id=0){
   const k=new Kit(chapters[0],1,Mode.creative,studio);
   let theta=.48,phi=.212,xyz=zero,distance=5,fov=40;
-  if(type==='animal'){
+  if(type==='core'){
+    component(k,id);xyz=[0,0,0];distance=2.912;theta=.39;phi=.242;
+  }else if(type==='animal'){
     const [height,d]=animalViews[id];
     distance=d;xyz=[0,height,0];
     theta=pi-.727;phi=id>=Species.mouse?.136:.357;

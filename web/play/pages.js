@@ -170,17 +170,23 @@ export function journal(m){
     [O.cores,'Parts'],[O.secrets,'Notes'],[O.errands,'Favours'],[O.photos,'Photos']
   ].map(([idx,label])=>'<div><b>'+count(b[idx])+'</b><span>'+label+'</span></div>').join('')+'</div>';
   const picker=visits.map(x=>row('select/'+x.id,x.place,has(b[O.cores],x.id)?'spark':'book',x.id===r.id)).join('');
+  const collection=chapters.map(x=>{
+    const owned=has(b[O.cores],x.id),seen=has(b[O.visited],x.id);
+    const title=owned?x.core:seen?x.core+' · Missing':'Unknown part';
+    return '<button class="socket" data-cmd="select/'+x.id+'" title="'+title+'" aria-label="'+title+'" '+(seen?'':'disabled')+'>'+
+      (owned?thumb('core',x.id):'<span>0'+(x.id+1)+'</span>')+'</button>';
+  }).join('');
   const f=neighbours[r.id]||r.neighbour,done=has(b[O.errands],r.id);
   const info=[
     entry(7,'Sol’s test log',r.intro),
     entry(r.id===5?5:6,r.id===5?'Nix':'Pip',r.radio),
-    has(b[O.cores],r.id)?card(r.core,r.story,'spark'):'',
+    has(b[O.cores],r.id)?'<div class="entry-person excerpt">'+thumb('core',r.id)+'<div><b>'+r.core+'</b><p>'+r.story+'</p></div></div>':'',
     has(b[O.secrets],r.id)?card(r.note,r.secret,'book'):'',
     f?entry(r.id,r.friend+' · '+f.trade,done?f.keepsake+' · '+f.perk:r.favor,
       !done&&current?button('pin/'+FAVOUR,'Track favour','target'):''):''
   ].join('');
   return '<div class="list-page journal-list">'+cap(mode.name)+'<h3>'+mode.goal+'</h3><p>'+mode.description+'</p>'+status+
-    '<div class="choices">'+picker+'</div></div>'+
+    '<div class="sockets">'+collection+'</div><div class="choices">'+picker+'</div></div>'+
     '<div class="pack-detail journal-entry"><div class="entry-cover" style="background-image:url(../art/'+r.art+'.webp)"><h3>'+r.place+'</h3></div>'+
     (current?'<div class="highlight">'+icon('compass',18)+task(sim,g.hud.pinned)+'</div>':'')+
     '<details class="hint"><summary>'+icon('puzzle',17)+'Show puzzle hint</summary><p>'+r.hint+'</p></details>'+info+

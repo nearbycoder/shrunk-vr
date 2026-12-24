@@ -72,5 +72,6 @@ body:has(dialog[open]){overflow:hidden}
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
 .thumb{display:inline-block;width:54px;aspect-ratio:1;flex:none;background-size:400% auto;background-repeat:no-repeat;vertical-align:middle}
+.art-core{background-image:url(../art/core.webp)}
 .art-item{background-image:url(../art/item.webp)}.art-gear{background-image:url(../art/gear.webp)}
 .art-animal{background-image:url(../art/animal.webp)}.art-build{background-image:url(../art/build.webp)}

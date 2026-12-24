@@ -74,6 +74,8 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
         }
         if n.kind == KIND_SECRET { n.visible = !has(g.p.secrets, zone) }
         if n.kind == KIND_CORE { n.visible = !g.p.recovered() }
+        if n.kind == KIND_WAYMARK && n.flags == 32 { n.visible = has(g.p.cores,n.sub) }
+        if n.kind == KIND_EXIT { n.state = flag(g.accessible(n.sub,false)); n.stride = n.state }
         if n.kind == KIND_DOOR { n.visible = !g.p.solved() }
         if n.kind == KIND_CONTROL { n.state = g.p.system(n.sub).to_f32(); n.stride = n.state; n.time = 1.0 }
         g.nodes.push(n)

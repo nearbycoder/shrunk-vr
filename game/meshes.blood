@@ -164,6 +164,10 @@ fn material_for(id: u32) -> bxr.Material {
         m.flags = bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE
         m.layer = 12
     }
+    if id == SURFACE_THRESHOLD {
+        m.flags = bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_NO_DEPTH_WRITE
+        m.opacity = 0.76
+    }
     if id == SURFACE_STREAM {
         m.flags = bxr.abi.MATF_BLEND
         m.roughness = 0.16

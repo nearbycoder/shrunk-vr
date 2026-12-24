@@ -221,6 +221,13 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
                 if n.stride < 0.0 && n.amount > 2.0 { n.stride += n.amount }
             }
             n.time += dt
+        } else if n.kind == KIND_CORE {
+            let phase = time*1.7+n.sub.to_f32()
+            n.pos.y = n.home.y+0.121*std.f32.sin(phase)
+            let view = g.p.pos.sub(n.home)
+            let heading = if flat(view).length() > 0.5 { std.f32.atan2(view.x,view.z) } else { n.yaw }
+            let angle = heading-n.yaw+0.44*std.f32.sin(phase*0.66)
+            n.yaw += std.f32.atan2(std.f32.sin(angle),std.f32.cos(angle))*clip(dt*4.0,0.0,1.0)
         } else if n.kind == KIND_FRIEND || n.kind == KIND_CHECKPOINT {
             let d = g.p.pos.add(v(0.0,1.52*g.p.scale(),0.0)).sub(n.home)
             let distance = flat(d).length()
@@ -243,6 +250,16 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
             if n.visible && inside(g.p.pos,n.pos,n.half,g.p.scale()*0.22) && g.p.pos.y < n.pos.y+n.half.y && g.p.pos.y+1.5*g.p.scale() > n.pos.y-n.half.y {
                 g.hurt(15.0)
             }
+        } else if n.kind == KIND_EXIT {
+            n.state = flag(g.accessible(n.sub,false))
+            n.stride += (n.state-n.stride)*clip(dt*5.77,0.0,1.0)
+            let d = n.pos.sub(g.p.pos)
+            if n.stride > 0.91 && d.x.abs() < 1.13 && d.z.abs() < 0.278 && d.y >= -0.14 && d.y < 1.87 &&
+                g.p.size <= SIZE_INSECT && g.duration == 0.0 && g.next_zone == NONE && !g.tabletop {
+                g.visit(n.sub,false)
+            }
+        } else if n.kind == KIND_WAYMARK && n.flags == 32 {
+            n.visible = has(g.p.cores,n.sub)
         } else if n.kind == KIND_WAYMARK && n.flags == 16 {
             // Torque is supplied by the jet. The axle runs down under drag
             // when the player turns the spout away again.

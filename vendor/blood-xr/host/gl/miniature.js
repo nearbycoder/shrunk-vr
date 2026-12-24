@@ -54,6 +54,17 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
   bool pouring=id==43;
   if(id==31||pouring)id=5;
   highp float t = e_lamp_color.a;
+  if(id==44) {
+    // A translucent curtain of travelling bands. Use world scale so the
+    // frequency stays gentle from either side of an open doorway.
+    vec2 uv=v_uv*2.-1.;
+    float lip=max(abs(uv.x),abs(uv.y));
+    float pulse=sin(uv.y*11.4-t*2.8+uv.x*uv.x*2.3);
+    float ripple=pow(max(0.,pulse),22.);
+    float haze=.35+.21*cos(2.6*t+uv.x);
+    alpha=clamp(.181+.4*smoothstep(.49,1.,lip)+.167*haze+.18*ripple,.1,.821);
+    return base*(.6+.39*haze+ripple)+vec3(.091,.166,.087)*haze;
+  }
   float sun = gardenShade(p,n);
   float facing = clamp(dot(v,n),0.,1.);
   float edge = 1.-facing;

@@ -33,7 +33,7 @@ struct Scene {
 fn Scene.new(mut w: bxr.World) -> Scene {
     let s = Scene {}
     for i in 0..=SHAPE_HULL { s.meshes.push(w.mesh(mesh_for(i))) }
-    for i in 0..=SURFACE_STREAM { s.mats.push(w.material(material_for(i))) }
+    for i in 0..=SURFACE_THRESHOLD { s.mats.push(w.material(material_for(i))) }
     s
 }
 
@@ -218,6 +218,7 @@ fn animate(mut w: bxr.World, a: Part, time: f32, parent: math.Quat, base: math.V
         MOTION_SWAY => { q = math.Quat.from_rotation_z(0.07*std.f32.sin(x)).mul(q) }
         MOTION_GAZE => { p.y += 0.045*std.f32.sin(x); p.x += 0.035*std.f32.cos(x) }
         MOTION_CURL => { p.y += 0.13*std.f32.sin(x) }
+        MOTION_SHUTTER => { p.x += state*a.rate }
         MOTION_PADDLE => {
             let turn = math.Quat.from_rotation_x(-state)
             p = turn.mul_vec3(p)
@@ -399,6 +400,13 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
                     turn = turn.mul(math.Quat.from_rotation_z(0.043*std.f32.sin(time*1.39+n.home.x)))
                 }
             }
+            if n.kind == KIND_EXIT {
+                state = n.stride
+                if a.motion == MOTION_INDICATOR {
+                    if a.rate == 0.0 { visible = n.state > 0.5 }
+                    else { w.set_color(a.e,tint(if n.state > 0.5 { 0x54ffc3u32 } else { 0xff4828u32 })) }
+                }
+            }
             if n.kind == KIND_WAYMARK && n.flags == 16 {
                 if a.motion == MOTION_FOAM { visible = visible && n.stride > 0.24 }
             }
@@ -452,7 +460,7 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             visible = !g.p.solved() && g.p.system(2) == 1
             if visible {
                 for node in g.nodes {
-                    if node.kind == KIND_WAYMARK { at = node.pos }
+                    if node.kind == KIND_WAYMARK && node.flags == 0 { at = node.pos }
                 }
             }
         }

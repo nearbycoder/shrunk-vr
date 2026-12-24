@@ -5,7 +5,7 @@ namespace shrunk
 
 fn casts(surface: u32, s: math.Vec3) -> bool {
     if surface == SURFACE_SHADOW || surface == SURFACE_HALO || surface == SURFACE_WING ||
-       surface == SURFACE_SKYBEAM || surface == SURFACE_DEW || surface == SURFACE_GLASS || surface == SURFACE_WATER || surface == SURFACE_STREAM ||
+       surface == SURFACE_SKYBEAM || surface == SURFACE_DEW || surface == SURFACE_GLASS || surface == SURFACE_WATER || surface == SURFACE_STREAM || surface == SURFACE_THRESHOLD ||
        surface == SURFACE_SPARKLE || surface == SURFACE_LABEL || surface == SURFACE_PANEL { return false }
     let a = s.abs()
     a.x*a.y+a.y*a.z+a.z*a.x > 0.098

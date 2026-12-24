@@ -4,6 +4,7 @@ import { Species as B } from '../schema.js';
 import { animal } from './animals.js';
 import { indoorSupplies, walls, floor, marble, target, cable, windowFrame } from './house.js';
 import { button, lamp, pencil } from './construction.js';
+import { component } from './components.js';
 import { parallax } from './engine.js';
 
 const iron=0x586269, copper=0xbd703e, handle=0xc38947, black=0x1b2130;
@@ -132,6 +133,7 @@ export function create(room,seed,mode){
   pencil(k,[11,.632,14],20,1.096,rot(pi/2,-.491));
   k.group([0,0,-20],identity,1,()=>parallax(k));
   k.wall([0,2.11,-20.31],[9.591,4.218,7.596]);
+  collector(k);
   k.node(K.finish,0,[0,2.19,-15.961],{name:'Parallax Engine',half:[3.19,1.49,1.3]});
   rig(k);indoorSupplies(k);
   resident(k,5.32,-13.24,'clip',1);
@@ -142,4 +144,23 @@ export function create(room,seed,mode){
   animal(k,B.beetle,[4.167,.04,16.53],[7.53,.03,10.594],1.21);
   core(k,-.77,-9.58);common(k);
   return k;
+}
+function collector(k){
+  for(const s of [-1,1]){
+    const x=3.957*s;
+    k.soft([x,2.341,-16.189],[1.433,4.152,.619],0x6f2718,M.enamel);
+    for(const j of [-1,1])k.bezel([x+j*.68,2.354,-15.897],.098,4.151,brass,M.metal);
+    for(let i=0;i<3;i++){
+      const y=3.618-i*1.29,sub=i+(s===-1?0:3);
+      k.bezel([x,y,-15.829],1.224,.192,brass,M.metal,qx(pi/2));
+      k.bezel([x,y,-15.729],1.135,.106,0x132124,M.rubber,qx(pi/2));
+      k.decal([x,y,-15.658],.555,.424,52+sub);
+      const socket=k.node(K.waymark,sub,[x,y,-15.52],{flags:32});
+      k.bind(socket,()=>{
+        k.ring([0,0,-.146],1.13,light,M.glow,qx(pi/2),true);
+        k.bezel([0,0,-.128],1.092,.091,0x202831,M.metal,qx(pi/2));
+        k.group(zero,identity,.514,()=>component(k,sub));
+      });
+    }
+  }
 }

@@ -221,6 +221,8 @@ const MOTION_SECOND: u32 = 32
 const MOTION_PADDLE: u32 = 33
 const MOTION_AXLE: u32 = 34
 const MOTION_CRANK: u32 = 35
+const MOTION_SHUTTER: u32 = 36
+const MOTION_INDICATOR: u32 = 37
 
 const MSG_NONE: u32 = 0
 const MSG_GOT: u32 = 1
@@ -485,3 +487,4 @@ const SURFACE_FACE: u32 = 40
 const SURFACE_LINEN: u32 = 41
 const SURFACE_SKIN: u32 = 42
 const SURFACE_STREAM: u32 = 43
+const SURFACE_THRESHOLD: u32 = 44
