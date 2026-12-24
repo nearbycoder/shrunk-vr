@@ -176,6 +176,18 @@ export class Overlay {
       for(const [from,to] of [[edge(.229,0),a],[a,b],[b,edge(0,.229)]])this.line(from,to,.004,color,1);
     }
   }
+  dwell(head,progress,enabled,depth=1){
+    const center=add(head.p,mul(head.d,depth)),q=qmul(head.q,qx(Math.PI/2));
+    const colour=enabled?mint:cream;
+    const scale=depth*.027;
+    this.piece(ring,3,center,q,[scale,scale,scale],colour,.94,8);
+    this.piece(sphere,3,center,head.q,[scale*.21,scale*.21,scale*.21],enabled?gold:cream,.97,8);
+    for(let i=0;i<Math.floor(progress*20);i++){
+      const a=(i+.5)*tau/20;
+      const pos=add(center,rotate(head.q,[Math.sin(a)*scale*.605,Math.cos(a)*scale*.605,.001]));
+      this.piece(sphere,3,pos,head.q,[scale*.16,scale*.16,scale*.16],gold,1,8);
+    }
+  }
   pointer(ray,dest,hot=false){
     const delta=sub(dest,ray.p),d=Math.hypot(...delta);
     if(d<.025)return;

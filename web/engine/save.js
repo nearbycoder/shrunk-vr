@@ -96,7 +96,7 @@ export const defaults={
   guidance:true,labels:true,captions:true,showFPS:false,quality:'auto',
   reach:1.35,sensitivity:1,invert:false,fov:72,
   snap:30,locomotion:'teleport',height:1.6,blink:true,vignette:true,
-  primary:'right',smoothFlat:true,touch:'auto'
+  primary:'right',dwell:false,smoothFlat:true,touch:'auto'
 };
 export function preferences(){
   const result={...defaults};

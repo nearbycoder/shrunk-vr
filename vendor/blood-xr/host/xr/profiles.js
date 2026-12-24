@@ -168,6 +168,11 @@ export function detectProfile(session = null, nav = globalThis.navigator, factor
   if (agent.includes('OculusBrowser')) return questByAgent(agent);
   if (session?.environmentBlendMode === 'additive') return PROFILES.aura;
   if (factors?.includes('XR')) return PROFILES.galaxyxr;
+  // Chrome 138 on the Android XR AVD returns ["Desktop"] with the reduced
+  // Android tablet UA. Restrict this hint to a live world-space session so
+  // ordinary Android browsers and phone AR views keep their own profiles.
+  if (session && /Android[\s/]/.test(agent) && !/Mobile/.test(agent) &&
+      factors?.includes('Desktop') && session.interactionMode === 'world-space') return PROFILES.galaxyxr;
   if (!session && /Android.*Mobile/.test(agent)) return PROFILES.phone;
   return PROFILES.unknown;
 }

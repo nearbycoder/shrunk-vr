@@ -147,3 +147,32 @@ test('Android XR profile • no controllers, pinch menus and select from the des
   await waitFor(p,'cleared',1);
   await quit(p);
 });
+test('Controller-free Android XR • enable head pointing and navigate the pack with head rotation',async t=>{
+  const p=await start(t,'android','creative');
+  await p.evaluate(()=>{for(const hand of Object.values(headset.hands))hand.connected=false});
+  await p.waitForFunction(()=>game.immersive.offer);
+  const dwell=async key=>{
+    await p.evaluate(key=>{
+      const h=game.immersive,card=h.slatePose,v=h.slate.view;
+      const t=v.targets.find(t=>t.key===key);
+      if(!t)throw Error('Missing '+key+' on '+h.slate.page);
+      const u=(t.x+t.w/2)/v.canvas.width-.5;
+      const y=.5-(t.y+t.h/2)/v.canvas.height;
+      const to=view.add(card.p,view.rotate(card.q,[u*card.w,y*card.h,0]));
+      const [yaw,pitch]=view.aimAt(h.head.p,to);
+      headset.quaternion.set(...view.rot(pitch,yaw));
+    },key);
+  };
+  await dwell('enableAim');
+  await p.waitForFunction(()=>game.immersive.looking);
+  await dwell('home');
+  await p.waitForFunction(()=>game.immersive.slate.page==='home');
+  await dwell('scale');
+  await p.waitForFunction(()=>game.immersive.slate.page==='scale');
+  await dwell('pick/2');
+  await p.waitForFunction(()=>game.immersive.slate.selection.scale===2);
+  await dwell('shift');
+  await waitFor(p,'size',2);
+  assert.ok(await p.evaluate(()=>game.prefs.dwell));
+  await quit(p);
+})

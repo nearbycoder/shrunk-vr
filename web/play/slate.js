@@ -17,7 +17,7 @@ const nav=[
 const ss=[
   ['Movement',['locomotion','snap','reach','height','blink','vignette','primary']],
   ['Game',['spiders','assistance','guidance','labels','captions','quality','showFPS']],
-  ['Audio',['sound','music','volume']]
+  ['Audio & aim',['sound','music','volume','dwell']]
 ];
 const cached=new Map();
 class Ink {
@@ -129,13 +129,23 @@ export class Slate {
     const headline=g.busy?'Travelling…':g.hud.messageTime>0?g.hud.toast:
       g.hud.radioTime>0&&g.prefs.captions?g.hud.radio:task(sim,g.hud.pinned);
     const stats=[Math.ceil(b[O.hp]),Math.ceil(b[O.food]),sizes[b[O.size]].height,g.prefs.showFPS?Math.round(xr.quality.fps):0].join('/');
-    const key=this.page+';'+hover+';'+info+';'+headline+';'+stats+';'+statusText(b,sim.level)+';'+b[O.saved]+';'+g.placing;
+    const key=Number(!!xr.offer)+':'+Number(!!xr.looking)+':'+this.page+';'+hover+';'+info+';'+headline+';'+stats+';'+statusText(b,sim.level)+';'+b[O.saved]+';'+g.placing;
     if(this.cache===key&&!this.dirty&&!xr.renderer.overlayWanted)return;
     this.cache=key;this.dirty=false;v.hover=hover;v.start();
     if(!this.big){
       const radio=headline===g.hud.radio;
-      if(radio)v.art('portraits',g.hud.face,64,56,77);
-      v.prose(headline,radio?119:30,38,radio?634:723,2,radio?24:26,cream);
+      if(xr.offer){
+        v.choice('enableAim',28,23,275,60,'Enable aim','target',true,25);
+        v.prose('No hand detected. Look at Enable aim to select with your head.',324,38,410,2,21,cream);
+      }else{
+        if(radio)v.art('portraits',g.hud.face,64,56,77);
+        const width=xr.looking&&!xr.ar?560:723;
+        v.prose(headline,radio?119:30,38,radio?width-89:width,2,radio?24:26,cream);
+        if(xr.looking&&!xr.ar){
+          v.choice('pivotLeft',598,24,68,62,'','left');
+          v.choice('pivotRight',678,24,68,62,'','right');
+        }
+      }
       v.text(info||sim.room.place,31,116,31,gold,800,font,'left',720);
       v.icon('heart',40,163,21,'#ff6b59');v.text(Math.ceil(b[O.hp]),62,163,22);
       v.icon('seed',138,163,22);v.text(Math.ceil(b[O.food]),158,163,22);
@@ -151,7 +161,8 @@ export class Slate {
     if(this.page!=='home')v.choice('home',32,25,88,73,'','left');
     else v.icon('compass',70,62,52);
     v.text(groupNames[this.page]?.toUpperCase(),144,62,48,cream,700,condensed);
-    v.text(sim.room.place,1120,61,25,gold,700,font,'right',428);
+    if(xr.offer)v.choice('enableAim',834,25,314,73,'Enable aim','target',true,27);
+    else v.text(sim.room.place,1120,61,25,gold,700,font,'right',428);
     v.choice('close',1190,25,88,73,'','close');
     v.box(33,122,1246,2,'#a5b19d40',1);
     this.content(v);
@@ -182,7 +193,8 @@ export class Slate {
         v.choice('structure',649,698,328,84,'Use structure','tent');
         v.choice('eat',994,698,272,84,'Eat seed','seed');
       }
-      v.text('Select with a trigger or pinch. Use your other hand to toggle the pack.',44,848,26,fog);return;
+      v.text(xr.looking?'Look at a button until the ring fills. Look away to repeat.':
+        'Select with a trigger or pinch. Use your other hand to toggle the pack.',44,848,26,fog);return;
     }
     if(['gear','items','build','wildlife'].includes(page)){this.grid(v,id);return}
     if(page==='scale'){
@@ -238,7 +250,13 @@ export class Slate {
     }
     if(page==='settings'){this.preferences(v);return}
     if(page==='help'){
-      const guide=xr.ar?[
+      const guide=xr.looking?[
+        'Rest the ring on an object or button to select it. Look away before you repeat the same action.',
+        xr.ar?'Look toward a clear surface to set down the model. Move repositions it. Change its size in the pack.':
+          'Use the arrow buttons to turn. Choose Blink, then look steadily at a clear place to move.',
+        'Open Pack for the scale dial, journal and tools. Use Alt to turn a knob backward or throw a held object.',
+        'Choose Build for a preview. Turn rotates it. Look at a clear location to place your structure.'
+      ]:xr.ar?[
         'Select a horizontal surface. If there is no detected surface, a floating tray appears in front of you.',
         'Point at a pickup, dial or creature and select it. Hold a grip to lift and move a marble.',
         'Use Build to preview construction. Point at the board and select to place it. Use the other grip to rotate it.',
@@ -312,7 +330,7 @@ export class Slate {
       }else v.text('Equipped   /   Rank '+rank,x,661,26,cream);
       if(use)v.choice('tool',x,813,w,72,use[0],'hand',false,25);
       else if(build&&b[O.targetBuild]>=0)v.choice('recycle',x,813,w,72,'Recycle nearby','rotate',false,25);
-      else if(ready&&!build)v.text('Or bring both grips together',x,849,23,gold,700,font,'left',w);
+      else if(ready&&!build&&!xr.looking)v.text('Or bring both grips together',x,849,23,gold,700,font,'left',w);
     }
   }
   preferences(v){
@@ -345,6 +363,12 @@ export class Slate {
     xr.input.pulse(xr.primary,.28,32);
     g.audio.play('click',.29);
     if(Object.hasOwn(groupNames,cmd)){this.open(cmd);return}
+    if(cmd==='enableAim'){
+      g.prefs.dwell=true;g.settings();g.hud.message('Look steadily to select. Look away to repeat.',5);return;
+    }
+    if(cmd==='pivotLeft'||cmd==='pivotRight'){
+      xr.turn+=(cmd==='pivotLeft'?1:-1)*(g.prefs.snap||30)*Math.PI/180;xr.fade=.13;return;
+    }
     if(cmd==='pick'){this.selection[page]=arg;return}
     if(cmd==='hint'){this.hint=!this.hint;return}
     if(cmd==='more'||cmd==='less'){

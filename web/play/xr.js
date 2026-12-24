@@ -10,6 +10,7 @@ import { Space, yawOf, pitchOf, poseAt, panelHit, fromInput, point, landing, dot
 import { Overlay } from './overlay.js';
 import { Slate } from './slate.js';
 import { Table } from './table.js';
+import { Dwell } from './dwell.js';
 
 const adjusted=v=>Math.abs(v)<.16?0:Math.sign(v)*(Math.abs(v)-.16)/.84;
 const nearAngle=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -20,6 +21,7 @@ export class Headset {
     this.ar=type==='ar';this.space=new Space();this.raw=new Float32Array(A.IN_WORDS);
     this.snap=true;this.turn=0;this.prev=[0,0];this.aiming=false;this.teleport=false;
     this.last=0;this.lastHead=null;this.shade=0;this.ticks=0;this.island=false;
+    this.dwell=new Dwell();this.untracked=0;
     this.driver=this.driver.bind(this);this.primary=g.prefs.primary==='left'?0:1;
   }
   get placing(){return !!(this.table&&!this.table.placed)}
@@ -45,7 +47,7 @@ export class Headset {
       this.arrive();
       xr.space.addEventListener?.('reset',()=>{this.lastHead=null;this.origin=null});
       xr.session.updateRenderState({depthNear:.035,depthFar:this.ar?40:340});
-      this.g.hud.message(this.ar?'Select a desk or place the floating tray.':'B or the other pinch opens your field pack.',6);
+      this.g.hud.message(this.ar?'Select a desk or place the floating tray.':this.g.prefs.dwell?'Hold the ring on Pack to get started.':'B or the other pinch opens your field pack.',6);
       await this.renderer.ready();
       if(!xr.ended)xr.session.requestAnimationFrame(this.driver);
     }catch(e){await xr.end();throw e}
@@ -70,7 +72,7 @@ export class Headset {
     this.slate?.close();this.teleport=false;this.aiming=false;this.origin=null;
     this.lastHead=null;this.slatePose=null;this.holding=false;
     this.g.paused=false;
-    this.fade=.18;
+    this.fade=.18;this.dwell.clear();
   }
   open(page){
     if(!this.slate)return;
@@ -99,7 +101,7 @@ export class Headset {
     }
     if(!big){
       const gap=nearAngle(yaw,card.angle);
-      if(Math.abs(gap)>.28)card.angle+=gap*Math.min(1,dt*5.5);
+      if(Math.abs(gap)>(this.looking||this.offer ? .67 : .28))card.angle+=gap*Math.min(1,dt*5.5);
     }
     const pitch=big?-.09:this.ar?.135:-.329;
     card.q=rot(pitch,card.angle);
@@ -184,6 +186,26 @@ export class Headset {
       }
     }
   }
+  headControl(dt,p,hit,hot){
+    const {g,dwell:d,head,slate,ray}=this,b=g.b;
+    let key='';
+    if(this.looking||this.offer){
+      if(this.offer)key=hot==='enableAim'?hot:'';
+      else if(hot)key=slate.page+'|'+hot;
+      else if(!slate.big&&!hit){
+        if(this.placing)key='desk';
+        else if(this.teleport&&landing(this.sim,ray,this.ar))key='move';
+        else if(g.placing>=0)key=b[O.canPlace]?'build':'';
+        else if(b[O.held]>=0)key='release';
+        else if(b[O.near]>=0)key='use/'+b[O.near];
+        else if(b[O.targetBuild]>=0)key='structure/'+b[O.targetBuild];
+        else if(b[O.riding]>=0||b[O.length]>0)key='dismount';
+      }
+    }
+    if(g.busy||this.xr.session.visibilityState!=='visible')key='';
+    const delay=key.startsWith('use/')||key==='release'||key==='dismount'?1.55:1.12;
+    if(d.advance(key,head.d,dt,delay))p.press|=A.BTN_TRIGGER;
+  }
   move(ray){
     const dest=landing(this.sim,ray,this.ar);
     if(!dest){this.g.hud.message('Aim at a clear spot');return}
@@ -257,8 +279,8 @@ export class Headset {
     if(this.aiming||this.teleport){
       const dest=landing(sim,this.ray,this.ar);
       if(dest)o.teleport(aim,space.inverse(dest));
-    }else if(this.placing&&!slate.big)o.pointer(aim,this.table.position,true);
-    else if(hit||p.aim){
+    }else if(this.placing&&!slate.big&&p.aim)o.pointer(aim,this.table.position,true);
+    else if(p.aim){
       let d=1.56;
       if(!slate.big&&at){
         const to=sub(space.inverse(at),aim.p);
@@ -285,6 +307,7 @@ export class Headset {
       }
     }
     o.panel(card,slate.big);
+    if(this.looking||this.offer)o.dwell(head,this.dwell.progress,!!this.dwell.key,Math.min(.96,(hit?.t??1)-.04));
     let speed=0;
     if(!this.ar&&g.prefs.vignette&&!slate.big){
       speed=clamp((Math.hypot(b[O.vx],b[O.vy],b[O.vz])/Math.sqrt(b[O.factor])-2.2)*.121,0,.84);
@@ -317,11 +340,15 @@ export class Headset {
       this.grips=hands.map(hand=>hand.grip?.p);
       const p=hands[this.primary].aim?hands[this.primary]:hands[1-this.primary].aim?hands[1-this.primary]:hands[this.primary];
       const s=hands[1-p.side];
+      this.untracked=p.aim?0:this.untracked+dt;
+      this.looking=!p.aim&&g.prefs.dwell;
+      this.offer=!this.looking&&this.untracked>2.5;
       if(this.ar)this.table.frame(frame,p.aim||head,head,raw,space);
       this.motion(dt,hands,p,s);
       const card=this.fitSlate(dt);
       const hit=panelHit(p.aim||head,card);
       const hot=slate.view.hit(hit);
+      this.headControl(dt,p,hit,hot);
       this.press(frame,hands,p,s,hot);
       const play=!slate.big&&!this.placing&&!g.busy&&xr.session.visibilityState!=='visible-blurred';
       if(play)g.advance(dt);

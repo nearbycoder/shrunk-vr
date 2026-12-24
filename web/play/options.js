@@ -18,6 +18,7 @@ const options=[
     ['height','Virtual eye height','Re-centre in the headset to measure a seated or standing pose.',{min:1.1,max:2.1,step:.05,unit:' m'}],
     ['blink','Comfort travel','Skip ride, climb and grapple motion with a short fade.'],
     ['vignette','Motion vignette','Darken the edges during smooth movement and falls.'],
+    ['dwell','Look to select','When no hand is tracked, hold your head still on a target until the ring fills. Look away between actions.'],
     ['primary','Primary hand','Point and use with this hand.',['right','left']]
   ]],
   ['Screen controls','gamepad',[
@@ -78,6 +79,7 @@ const tips=[
     ['Start','Choose Enter VR in a compatible browser. Remain seated or stand in a clear area. Re-centre from the headset menu.'],
     ['Move','Push the left stick and release to teleport. The right stick turns. Change movement and angle in Comfort.'],
     ['Hands','Aim with the primary hand and pinch to use. Pinch the other hand to open the slate. You can teleport without a controller.'],
+    ['Look to select','Without a controller, look at Enable aim on the strip until the ring fills. Look at Pack for tools or Blink to point out a landing. Look away to repeat.'],
     ['Build','Pick a structure in the slate, point at the ground, then confirm. A second grip turns the model.'],
     ['Tabletop','Point at a surface and select to set down the model. Use the slate to move it or switch tools.']
   ]],
