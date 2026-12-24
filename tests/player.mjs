@@ -18,7 +18,7 @@ export async function player(mode=Mode.story,zone=0,{seed=1,save=null,fps=60,com
   drive.wait(.08);
   return drive;
 }
-class Player {
+export class Player {
   constructor(s,fps){this.s=s;this.fps=fps;}
   get b(){return this.s.state}
   get c(){return this.s.controls}
