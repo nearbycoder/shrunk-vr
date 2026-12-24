@@ -213,6 +213,10 @@ struct Game {
     countdown: f32 = 0.0
     riding_build: bool = false
     peer: math.Vec3 = math.Vec3.ZERO
+    tabletop: bool = false
+    desk: bool = false
+    peer_goal: math.Vec3 = math.Vec3.ZERO
+    peer_turn: f32 = 0.0
     peer_yaw: f32 = 0.0
     peer_on: bool = false
     peer_size: f32 = 1.0

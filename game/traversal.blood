@@ -239,6 +239,20 @@ fn Game.blink_to(mut g: Game, to: math.Vec3) {
     g.go(at,0.0,KIND_WAYMARK)
 }
 
+/// Tracking contributes only a small delta. Tracking-origin resets must not
+/// jump the avatar through a wall or rotate the eyes relative to each other.
+fn Game.room_step(mut g: Game, dx: f32, dz: f32) {
+    let s = g.p.scale()
+    if g.duration>0.0 || g.riding != NONE || g.p.size == SIZE_HUMAN || dx*dx+dz*dz>0.0625*s*s { return }
+    let old = g.p.pos
+    let step = if g.grounded { 0.32*s } else { 0.06*s }
+    let trial = old.add(v(dx,0.0,0.0))
+    if !g.blocked(trial,s,step) { g.p.pos = trial }
+    trial = g.p.pos.add(v(0.0,0.0,dz))
+    if !g.blocked(trial,s,step) { g.p.pos = trial }
+    g.p.distance += g.p.pos.distance(old)
+}
+
 fn Game.motion(mut g: Game, dt: f32, c: [f32]) {
     if g.p.size == SIZE_HUMAN { return }
     if g.duration > 0.0 { g.trip(dt); return }

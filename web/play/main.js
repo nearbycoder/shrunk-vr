@@ -128,6 +128,7 @@ class Adventure {
     this.immersive=null;this.last=0;this.dirty=true;this.paused=false;
     this.hud.layer.hidden=false;this.hud.hidden=false;
     this.input.clear();this.settings(false);
+    this.sim.controls[C.xr]=0;
     this.sim.pitch=this.b[O.size]===Size.human?-1.42:-.084;
     this.sim.yaw=this.b[O.yaw];
     this.hud.message('Back on screen');
@@ -317,7 +318,7 @@ async travel(zone){
   }
   // Called on the same frame as rendering so preserveDrawingBuffer can stay off.
   photograph(){
-    if(this.shot===undefined||this.busy||this.immersive)return;
+    if(this.shot===undefined||this.busy)return;
     const id=this.shot;this.shot=undefined;
     const out=document.createElement('canvas');
     out.width=Math.min(1600,this.canvas.width);

@@ -26,9 +26,27 @@ export async function session(t){
     });
     p.on('response',r=>{if(r.status()>=400)issues.push(r.status()+' '+r.url())});
     if(device){
-      const family=device==='quest3s'?'metaQuest3S':'metaQuest3';
-      const profile=device==='android'?'{...IWER.metaQuest3,name:"Android XR",supportedFrameRates:[72,90]}':'IWER.'+family;
-      await p.addInitScript({content:emulation+';window.headset=new IWER.XRDevice({ ...'+profile+',environmentBlendModes:{"immersive-vr":"opaque","immersive-ar":"'+ar+'"}}); window.headset.installRuntime({forceInstall:true});'});
+      // IWER ships the Quest 3 profile. The 3S test uses its controllers and
+      // substitutes a 3S user agent. Android mimics a hands-only browser.
+      const android=device==='android',small=device==='quest3s';
+      const profile=android?{name:'Android XR',supportedFrameRates:[],
+        userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36'}:
+        small?{name:'Meta Quest 3S',supportedFrameRates:[72,90,120]}:{};
+      const config={...profile,environmentBlendModes:{'immersive-vr':'opaque','immersive-ar':ar}};
+      await p.addInitScript({content:emulation+`;
+        const setup={...IWER.metaQuest3,...${JSON.stringify(config)}};
+        if(${android})setup.controllerConfig=undefined;
+        if(${small})setup.userAgent=setup.userAgent.replace('Quest 3','Quest 3S');
+        window.headset=new IWER.XRDevice(setup);
+        headset.installRuntime({forceInstall:true});
+        headset.position.set(0,1.6,0);
+        if(${android}){
+          headset.primaryInputMode='hand';
+          for(const method of ['frameRate','supportedFrameRates','updateTargetFrameRate'])delete XRSession.prototype[method];
+          for(const hand of Object.values(headset.hands))hand.inputSource.profiles.splice(0,9,
+            'generic-hand-select-grasp','generic-hand-select','generic-hand','generic-trigger-squeeze');
+          Object.defineProperty(navigator,'userAgentData',{value:{getHighEntropyValues:async()=>({formFactors:['Desktop','XR']})},configurable:true});
+        }`});
     }
     return p;
   };

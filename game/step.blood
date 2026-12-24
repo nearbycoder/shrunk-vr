@@ -76,7 +76,16 @@ fn Game.goals(mut g: Game) {
 fn Game.step(mut g: Game, c: [f32]) {
     if g.next_zone != NONE { return }
     let dt = if c[CONTROL_PAUSE] > 0.0 { 0.0f32 } else { clip(c[CONTROL_DT],0.0,0.067) }
-    g.safe = c[CONTROL_SAFE] > 0.0
+    g.tabletop = c[CONTROL_XR] >= 2.0
+    g.desk = c[CONTROL_XR] == 3.0
+    if dt > 0.0 && c[CONTROL_XR] == 1.0 { g.room_step(c[CONTROL_POS_X],c[CONTROL_POS_Z]) }
+    if dt > 0.0 && g.peer_on {
+        let blend = clip(dt*16.0,0.0,1.0)
+        g.peer = g.peer.add(g.peer_goal.sub(g.peer).scale(blend))
+        let angle = g.peer_turn-g.peer_yaw
+        g.peer_yaw += blend*std.f32.atan2(std.f32.sin(angle),std.f32.cos(angle))
+    }
+    g.safe = c[CONTROL_SAFE] > 0.0 || (g.desk && g.p.mode != MODE_SURVIVAL && g.p.mode != MODE_DAILY && g.p.mode != MODE_ESCAPE)
     g.arachno = c[CONTROL_ARACHNO] > 0.0
     g.comfort = c[CONTROL_COMFORT] > 0.0
     g.quality = clip(c[CONTROL_QUALITY],0.4,1.5)
@@ -125,11 +134,13 @@ fn Game.step(mut g: Game, c: [f32]) {
 /// Never execute commands from a packet or take a partner's inventory.
 fn Game.cooperate(mut g: Game, c: [f32]) {
     if g.p.mode != MODE_COOP { return }
+    let connected = g.peer_on
     g.peer_on = c.len() >= 11 && c[0] == g.p.zone.to_f32()
     if c.len() < 11 { return }
     for i in 0..11u64 { if !c[i].is_finite() || c[i].abs() > 65535.0 { g.peer_on = false; return } }
-    g.peer = xyz(c, 1)
-    g.peer_yaw = c[4]
+    g.peer_goal = xyz(c, 1)
+    g.peer_turn = c[4]
+    if !connected || g.peer.distance(g.peer_goal)>8.0 { g.peer = g.peer_goal; g.peer_yaw = g.peer_turn }
     g.peer_size = clip(c[5], 0.2, 6.0)
     let mask = bit(g.zone_count) - 1
     let old_parts = g.p.cores

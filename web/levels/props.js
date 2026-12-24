@@ -1,3 +1,4 @@
+import { traveller } from './traveller.js';
 import {S,M,A,K,qx,qy,qz,rot,add,mul,pi,tau,ink,brass,steel,red,light,ivory,leaf,identity,zero,choose,shade} from './kit.js';
 import {pencil,button,bottleCap,lamp} from './construction.js';
 import {chapters,items} from '../content.js';
@@ -225,16 +226,8 @@ export function common(k,options={}){
   if(z<chapters.length-1)portal(k,z+1,...(options.exit||[2,-23,0]));
   checkpoint(k,-4.3,18.5);
   k.bind(-2,()=>k.rod(zero,.02,1,ivory));
-  k.bind(-4,()=>{
-    k.ball([0,.84,0],[.634,1.02,.58],0xf8ad29,M.fabric);
-    k.ball([0,1.5,0],.597,0x643f29);
-    k.soft([0,1,.319],[.55,.76,.38],red,M.lacquer);
-    k.ball([0,1,.527],.192,brass,M.glow);
-    for(const s of [-1,1]){
-      k.line([s*.16,.09,0],[s*.15,.621,0],.236,ink);
-      k.line([s*.31,1.21,0],[s*.44,.62,0],.17,brass);
-    }
-  });
+  k.bind(-4,()=>traveller(k,true));
+  k.bind(-14,()=>traveller(k,false));
   k.bind(-7,()=>{
     k.soft(zero,[.66,.24,.366],red,M.lacquer);
     for(const s of [-1,1])k.part(S.box,M.metal,steel,[s*.43,.13,0],[.59,.03,.06],identity,A.spin,33);

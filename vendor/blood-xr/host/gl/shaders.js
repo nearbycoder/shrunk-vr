@@ -89,6 +89,9 @@ out mediump vec3 v_localDir;
 #endif
 #ifdef NEEDS_VIEW
 out highp vec3 v_view;
+#if defined(FOG) && SHADE != LIT
+out highp vec3 v_table;
+#endif
 #endif
 #if SHADE == LIQUID
 out highp vec3 v_from;
@@ -179,6 +182,9 @@ void main() {
 #endif
 #ifdef NEEDS_VIEW
   v_view = VIEW.eye.xyz - world;
+#if defined(FOG) && SHADE != LIT
+  v_table = world;
+#endif
 #endif
 #if SHADE == LIQUID
   v_from = a_pos * i_scale.xyz - m_params.xyz;
@@ -252,6 +258,9 @@ const FRAGMENT = `
 flat in mediump vec4 v_color;
 #ifdef NEEDS_VIEW
 in highp vec3 v_view;
+#if defined(FOG) && SHADE != LIT
+in highp vec3 v_table;
+#endif
 #endif
 #if SHADE == LIQUID
 in highp vec3 v_from;
@@ -562,6 +571,18 @@ ${MINIATURE}
 void main() {
   vec3 c = v_color.rgb;
   float alpha = v_color.a;
+#ifdef FOG
+  if (e_horizon.w > 0.) {
+#if SHADE == LIT
+    highp vec3 table = miniature;
+#else
+    highp vec3 table = v_table;
+#endif
+    highp vec2 corner = abs(table.xz - vec2(e_above.w,e_below.w));
+    highp vec2 d = max(corner-e_horizon.w+2.,0.);
+    if (dot(d,d)>4. || table.y < -.72 || table.y>e_ground.w) discard;
+  }
+#endif
 #ifdef NEEDS_VIEW
   highp float dist = length(v_view);
   vec3 v = v_view / dist;

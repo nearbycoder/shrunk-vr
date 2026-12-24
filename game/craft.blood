@@ -94,7 +94,7 @@ fn Game.plan(g: Game, id: u32, yaw: f32, at: math.Vec3, explicit: bool) -> Struc
 fn Game.allowed(g: Game, candidate: Structure) -> bool {
     if g.p.builds.len() >= LAYOUT_BUILD_SLOTS || g.p.size == SIZE_HUMAN { return false }
     let pos = candidate.pos
-    if pos.x.abs() > g.radius || pos.z.abs() > g.radius || pos.y < 0.0 || pos.y > 50.0 || pos.distance(g.p.pos) > 24.0 { return false }
+    if pos.x.abs() > g.radius || pos.z.abs() > g.radius || pos.y < 0.0 || pos.y > 50.0 || (!g.tabletop && pos.distance(g.p.pos) > 24.0) { return false }
     if !g.p.infinite() {
         for n in g.nodes {
             if n.solid() && inside(pos,n.pos,n.half,0.16) && pos.y < n.pos.y+n.half.y-0.1 && pos.y+1.4 > n.pos.y-n.half.y { return false }

@@ -21,6 +21,8 @@ struct Scene {
     mats: Vec<bxr.MaterialId> = []
     parts: Vec<Part> = []
     buildings: Vec<bxr.Entity> = []
+    scenery: Vec<bxr.Entity> = []
+    desk: bool = false
     rotors: Vec<Part> = []
     plans: Vec<Part> = []
     fixed: Vec<Part> = []
@@ -41,6 +43,8 @@ fn Scene.clear(mut s: Scene, mut w: bxr.World) {
     s.fixed.truncate(0)
     s.rotors.truncate(0)
     s.plans.truncate(0)
+    s.scenery.truncate(0)
+    s.desk = false
     s.cursor = 0
 }
 
@@ -79,6 +83,7 @@ fn Scene.assemble(mut s: Scene, mut w: bxr.World, b: [f32], built: bool) {
         }
         if part.parent != -1 || part.motion != MOTION_STILL { s.parts.push(part) }
         else if part.lod > 0.0 || part.fine() { s.fixed.push(part) }
+        else { s.scenery.push(e) }
     }
 }
 
@@ -109,8 +114,8 @@ fn environment(mut w: bxr.World, g: Game, f: bxr.input.Frame) {
     w.env.sun_dir = v(-0.46,-1.0,1.65)
     w.env.sun_color = g.sun.scale(daylight*power).add(ember.scale(1.65))
     w.env.exposure = 1.07
-    w.env.fog_start = if g.p.size == SIZE_HUMAN { 480.0 } else { 6.0 }
-    w.env.fog_end = if g.p.size == SIZE_HUMAN { 1500.0 } else if weather { g.fog*0.75 } else { g.fog }
+    w.env.fog_start = if g.tabletop { 300.0 } else if g.p.size == SIZE_HUMAN { 480.0 } else { 6.0 }
+    w.env.fog_end = if g.tabletop { 800.0 } else if g.p.size == SIZE_HUMAN { 1500.0 } else if weather { g.fog*0.75 } else { g.fog }
     w.env.lamp = bxr.Lamp {}
     if g.p.lamp {
         w.env.lamp = bxr.Lamp {
@@ -246,6 +251,11 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let quality = if large { 5.0 } else { g.quality*std.f32.max(1.0,std.f32.sqrt(g.p.scale())) }
     // Spread distant detail tests over six frames. Blood XR still performs
     // stereo frustum culling of all visible instances every frame.
+    if g.scene.desk != g.desk {
+        for e in g.scene.scenery { w.set_shown(e,!g.desk) }
+        g.scene.cursor = 0
+        g.scene.desk = g.desk
+    }
     let fixed = g.scene.fixed.len()
     let samples = if g.scene.cursor == 0 { fixed } else { fixed/6+1 }
     if fixed > 0 {
@@ -254,7 +264,7 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             let a = g.scene.fixed[i]
             let d = a.at.sub(eye)
             let range = a.lod * quality
-            g.scene.fixed[i].show(mut w,a.lod <= 0.0 || d.dot(d) < range*range)
+            g.scene.fixed[i].show(mut w,!g.desk && (a.lod <= 0.0 || d.dot(d) < range*range))
             g.scene.fixed[i].detail(mut w,g.scene.meshes,d.dot(d),quality)
         }
         g.scene.cursor = (g.scene.cursor + fixed/6 + 1) % fixed
@@ -322,6 +332,12 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             at = g.peer
             turn = math.Quat.from_rotation_y(g.peer_yaw)
             scale = g.peer_size
+        } else if a.parent == -14 {
+            visible = g.tabletop && !large
+            at = g.p.pos
+            turn = math.Quat.from_rotation_y(g.p.yaw)
+            scale = g.p.scale()
+            phase = if g.vel.dot(g.vel) > 0.1 { time*7.0 } else { 0.0 }
         } else if a.parent == -5 { visible = g.p.solved() }
         else if a.parent == -6 { visible = !g.p.solved() }
         else if a.parent == -7 {
@@ -341,6 +357,14 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
                 for node in g.nodes {
                     if node.kind == KIND_WAYMARK { at = node.pos }
                 }
+            }
+        }
+        if g.desk {
+            if a.parent >= 0 {
+                let kind = g.nodes[a.parent.to_u64()].kind
+                visible = visible && (kind == KIND_CRITTER || kind == KIND_FRIEND || kind == KIND_RESOURCE || kind == KIND_LOOSE)
+            } else {
+                visible = visible && (a.parent == -4 || a.parent == -14)
             }
         }
         if a.lod > 0.0 && visible {

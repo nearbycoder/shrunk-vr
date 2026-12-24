@@ -7,6 +7,13 @@ fn Node.selectable(n: Node) -> bool {
 }
 
 fn Game.reachable(g: Game, n: Node) -> bool {
+    if g.tabletop {
+        let delta = n.pos.sub(g.origin)
+        let along = delta.dot(g.dir)
+        let off = delta.sub(g.dir.scale(along))
+        let span = std.f32.max(0.97,std.f32.max(n.half.x,n.half.y))
+        return along > 0.0 && off.dot(off) < span*span*1.38
+    }
     let d = n.pos.sub(g.p.pos.add(v(0.0,0.86*g.p.scale(),0.0))).abs()
     let delta = d.sub(n.half).max(math.Vec3.ZERO)
     delta.dot(delta) <= g.reach*g.reach
@@ -31,12 +38,13 @@ fn Game.select(mut g: Game) {
             continue
         }
         if !n.selectable() { continue }
+        if g.desk && n.kind != KIND_CRITTER && n.kind != KIND_FRIEND && n.kind != KIND_RESOURCE && n.kind != KIND_LOOSE { continue }
         let delta = n.pos.sub(g.origin)
         let d = delta.length()
         let dot = delta.normalize_or_zero().dot(g.dir)
         let span = std.f32.max(n.half.x,n.half.y)
         let reach = g.reachable(n)
-        let score = dot*3.6 - d*0.2 + (if n.kind == KIND_RESOURCE { 0.0 } else { 0.25 })
+        let score = if g.tabletop { dot*3.6 - d*d*(1.0-dot*dot) - d*0.0008 } else { dot*3.6 - d*0.2 + (if n.kind == KIND_RESOURCE { 0.0 } else { 0.25 }) }
         let ray = dot > 0.0 && (1.0-dot*dot)*d*d < (span+0.28)*(span+0.28)
         if dot > 0.88 && d < 35.0 && score > focus {
             g.focus = i.to_u32()

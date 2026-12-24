@@ -405,6 +405,14 @@ export class GLRenderer {
     writeView(frameData, VIEW_FLOATS, x.input, views === 2 ? 1 - first : 0);
     frameData.copyWithin(SECOND_VIEW_AT / 4, VIEW_FLOATS, VIEW_FLOATS * 2);
     writeEnv(frameData, ENV_AT / 4, x.env, this.#fog !== 0, x.input[abi.IN_TIME]);
+    // The four spare environment words bound the tabletop cutaway at
+    // fragment precision, including when the two eyes share a multiview pass.
+    const base = ENV_AT / 4, clip = this.tabletop;
+    frameData[base + 15] = clip?.radius || 0;
+    frameData[base + 19] = clip?.height || 0;
+    frameData[base + 23] = clip?.x || 0;
+    frameData[base + 27] = clip?.z || 0;
+    if (clip) frameData[base + 11] = 0;
     const h = abi.ENV_SKY_HORIZON;
     for (let i = 0; i < 3; i++) this.clear[i] = this.#seeThrough ? 0 : encode(x.env[h + i] * x.env[abi.ENV_EXPOSURE]);
     const buffer = this.frames[this.#slot];

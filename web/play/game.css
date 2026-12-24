@@ -190,3 +190,6 @@ kbd{font:500 13px/1.2 var(--mono);display:inline-grid;place-items:center;min-wid
 }
 @media(max-height:380px){#status .vitals{display:none}#hud.touch #status{top:calc(var(--top) + 62px)}#pad{width:86px;height:86px}}
 @media(prefers-reduced-motion:reduce){#loading{transition:none}.load-art{animation:none}}
+/* Immersive compositors supply their own view and diegetic controls. */
+#game.headset > :not(#viewport) { display:none !important }
+#game.headset #viewport { pointer-events:none }
