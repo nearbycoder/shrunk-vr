@@ -1,0 +1,182 @@
+/// A single library of reusable shapes survives every room change.
+namespace shrunk
+
+/// The two sides meet at a narrow keel. Increasing bend curls the tip towards +Z.
+fn blade(leaf: bool, bend: f32) -> bxr.geo.Mesh {
+    let mesh = bxr.geo.Mesh.new()
+    let sections = if leaf { 10u64 } else { 6u64 }
+    for i in 0..=sections {
+        let t = i.to_f32() / sections.to_f32()
+        let wide = if leaf { std.f32.sin(PI * t) * 0.49 + 0.01 } else { 0.5 * (1.0 - t * t) + 0.005 }
+        for j in 0..3u64 {
+            let side = j.to_f32() - 1.0
+            let dip = 0.09 * side.abs() * wide
+            let point = v(side * wide + 0.06 * t * t, t, bend * t * t + dip)
+            let normal = v(-0.09 * side, -2.0 * bend * t, 1.0).normalize_or_zero()
+            let _ = mesh.vertex(point, normal, side * 0.5 + 0.5, t)
+        }
+        if i == 0 { continue }
+        for j in 0..2u32 {
+            let a = (i.to_u32() - 1) * 3 + j
+            mesh.triangle(a, a + 1, a + 4)
+            mesh.triangle(a, a + 4, a + 3)
+        }
+    }
+    mesh
+}
+
+fn cap_mesh(fine: bool = false) -> bxr.geo.Mesh {
+    let m = if fine { bxr.geo.sphere(0.5,32,20) } else { bxr.geo.sphere(0.5,18,10) }
+    for i in 0..m.vertex_count() {
+        let p = m.position(i)
+        if p.y < 0.0 {
+            m.set_position(i, v(p.x, 0.06 * p.y, p.z))
+            m.set_normal(i, v(p.x, p.y * 12.0, p.z).normalize_or_zero())
+        }
+    }
+    m
+}
+
+// Cambered membranes start at X=0 so that the upstroke pivots at the thorax.
+// The veins and rows of spots use the span and chord parameters as UVs.
+fn pinion(petal: bool) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let rows = if petal { 10u32 } else { 17u32 }
+    let cols = if petal { 5u32 } else { 9u32 }
+    for i in 0..=rows {
+        let t = i.to_f32()/rows.to_f32()
+        let arch = std.f32.sqrt(std.f32.max(0.0,std.f32.sin(PI*t)))
+        let size = if petal { arch*(0.48 + 0.55*t) } else { arch*(0.41+t) }
+        for j in 0..=cols {
+            let u = j.to_f32()/cols.to_f32()
+            let side = 2.0*u-1.0
+            let edge = 0.016*std.f32.sin(47.0*t)
+            let ripple = if side > 0.0 && !petal { edge*side*side } else { 0.0 }
+            let h = 0.112*arch - 0.092*side*side*size + 0.055*t*t
+            let lateral = 0.5*side*(size + 0.004) + ripple
+            let p = if petal { v(lateral,t,-h-0.091*t*t) } else { v(t,h,lateral-0.16*t*t) }
+            let slope = 0.35*std.f32.cos(PI*t) + 0.11*t
+            let n = if petal { v(-0.36*side,slope,1.0) } else { v(-slope,1.0,0.36*side) }
+            let idx = m.vertex(p,n.normalize_or_zero(),t,u)
+            if i == 0 || j == 0 { continue }
+            let a = idx - cols - 2
+            m.triangle(a,a+1,idx)
+            m.triangle(a,idx,idx-1)
+        }
+    }
+    m
+}
+
+// A turned aluminium bezel. Two bevels soften each edge while the drum
+// retains a flat face. The simple cylinder replaces it at a distance.
+fn bezel() -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let rings = [
+        v(0.0,-0.5,-1.0), v(0.446,-0.5,-1.0), v(0.487,-0.476,-0.68),
+        v(0.5,-0.415,0.0), v(0.5,0.415,0.0), v(0.487,0.476,0.68),
+        v(0.446,0.5,1.0), v(0.0,0.5,1.0)
+    ]
+    for i in 0..8u64 {
+        let row = rings[i]
+        for j in 0..=32u32 {
+            let t = j.to_f32()/32.0
+            let (s,c) = std.f32.sin_cos(TURN*t)
+            let r = std.f32.sqrt(1.0-row.z*row.z)
+            let id = m.vertex(v(row.x*s,row.y,row.x*c),v(r*s,row.z,r*c),t,row.y+0.5)
+            if i == 0 || j == 0 { continue }
+            if i > 1 { m.triangle(id-34,id-33,id) }
+            if i < 7 { m.triangle(id-34,id,id-1) }
+        }
+    }
+    m
+}
+
+fn ear_mesh() -> bxr.geo.Mesh {
+    let m = bxr.geo.sphere(0.5,18,12)
+    for i in 0..m.vertex_count() {
+        let p = m.position(i)
+        let width = 0.82 - p.y*1.35
+        m.set_position(i,v(p.x*width,p.y,p.z*width+0.16*p.y*p.y))
+        m.set_normal(i,v(p.x,p.y*0.57+0.19,p.z).normalize_or_zero())
+    }
+    m
+}
+
+fn mesh_for(id: u32) -> bxr.geo.Mesh {
+    match id {
+        SHAPE_BOX => bxr.geo.cuboid(math.Vec3.ONE)
+        SHAPE_ROUND => bxr.geo.soft_box(2)
+        SHAPE_SPHERE => bxr.geo.sphere(0.5, 16, 10)
+        SHAPE_PEBBLE => bxr.geo.icosphere(0.5, 1)
+        SHAPE_ROD => bxr.geo.cylinder(0.5, 1.0, 12)
+        SHAPE_POINT => bxr.geo.cone(0.5, 1.0, 12)
+        SHAPE_RING => bxr.geo.torus(0.405, 0.095, 24, 8)
+        SHAPE_LOOP => bxr.geo.torus(0.473, 0.027, 24, 6)
+        SHAPE_PLANE => bxr.geo.plane(1.0, 1.0)
+        SHAPE_QUAD => bxr.geo.quad(1.0, 1.0)
+        SHAPE_BLADE => blade(false, 0.38)
+        SHAPE_LEAF => blade(true, -0.16)
+        SHAPE_CAP => cap_mesh()
+        SHAPE_FEATHER => blade(true, 0.035)
+        SHAPE_TUBE => bxr.geo.cylinder(0.5, 1.0, 7)
+        SHAPE_GEM => bxr.geo.icosphere(0.5, 0)
+        SHAPE_GLOBE => bxr.geo.sphere(0.5,28,16)
+        SHAPE_DOME => cap_mesh(true)
+        SHAPE_PINION => pinion(false)
+        SHAPE_PETAL => pinion(true)
+        SHAPE_EAR => ear_mesh()
+        SHAPE_REEL => bezel()
+        _ => bxr.geo.rounded_box(math.Vec3.ONE, 0.2, 3)
+    }
+}
+
+/// The first parameter marks a Shrunk material in our extension to Blood XR's
+/// forward shader. The remaining fields still follow the standard material ABI.
+fn material_for(id: u32) -> bxr.Material {
+    let m = bxr.Material { params: math.Vec4.new(200.0 + id.to_f32(), 0.0, 0.0, 0.0) }
+    if id == SURFACE_CLAY || id == SURFACE_METAL || id == SURFACE_FABRIC || id == SURFACE_TILE || id == SURFACE_LACQUER || id == SURFACE_TIMBER || id == SURFACE_RUBBER || id == SURFACE_GLOW { m.flags |= bxr.abi.MATF_ROUND }
+    if id == SURFACE_LACQUER || id == SURFACE_SHELL || id == SURFACE_CHITIN { m.roughness = 0.26 }
+    if id == SURFACE_EYE { m.roughness = 0.17 }
+    if id == SURFACE_MONARCH || id == SURFACE_SILKMOTH || id == SURFACE_PETAL { m.flags = bxr.abi.MATF_TWO_SIDED }
+    if id == SURFACE_METAL { m.roughness = 0.3; m.metallic = 0.78 }
+    if id == SURFACE_LEAF || id == SURFACE_GRASS || id == SURFACE_WING { m.flags = bxr.abi.MATF_TWO_SIDED }
+    if id == SURFACE_TILE { m.roughness = 0.35 }
+    if id == SURFACE_GLOW || id == SURFACE_SPARKLE {
+        m.shade = bxr.abi.SHADE_GLOW
+        m.emissive = math.Vec3.splat(if id == SURFACE_GLOW { 3.0 } else { 6.0 })
+    }
+    if id == SURFACE_WATER || id == SURFACE_GLASS || id == SURFACE_WING {
+        m.flags = bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_BLEND
+        m.roughness = 0.14
+        m.opacity = if id == SURFACE_WING { 0.57 } else if id == SURFACE_WATER { 0.88 } else { 0.46 }
+    }
+    if id == SURFACE_SHADOW || id == SURFACE_HALO || id == SURFACE_SKYBEAM {
+        m.shade = bxr.abi.SHADE_UNLIT
+        m.flags = bxr.abi.MATF_NO_DEPTH_WRITE | bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_BLEND
+        if id != SURFACE_SHADOW { m.flags |= bxr.abi.MATF_ADDITIVE }
+        m.opacity = if id == SURFACE_SHADOW { 0.64 } else if id == SURFACE_HALO { 0.56 } else { 0.125 }
+    }
+    if id == SURFACE_LABEL || id == SURFACE_PANEL {
+        m.shade = if id == SURFACE_PANEL { bxr.abi.SHADE_UNLIT } else { bxr.abi.SHADE_LIT }
+        m.texture = if id == SURFACE_LABEL { 2 } else { 3 }
+        m.flags = bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE
+        m.layer = 12
+    }
+    if id == SURFACE_GHOST {
+        m.flags = bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED
+        m.opacity = 0.56
+        m.roughness = 0.22
+    }
+    if id == SURFACE_FLAT { m.shade = bxr.abi.SHADE_UNLIT }
+    m
+}
+
+fn tint(hex: u32) -> u32 {
+    // Store sRGB in the tint bytes. The game shader converts to linear after
+    // interpolation so the low end of our palette keeps its subtle differences.
+    ((hex >> 16) & 255) | (hex & 65280) | ((hex & 255) << 16) | 0xff000000
+}
+
+fn quat_at(b: [f32], i: u64) -> math.Quat {
+    math.Quat.from_xyzw(b[i], b[i+1], b[i+2], b[i+3]).normalize_or_identity()
+}

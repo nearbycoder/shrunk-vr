@@ -1,0 +1,261 @@
+/// Simulation units are ant-scale metres. The renderer changes the reference space
+/// when the player grows. All world coordinates, including saved buildings, stay put.
+namespace shrunk
+
+const WANTS: u32 = bxr.abi.WANT_VR | bxr.abi.WANT_AR | bxr.abi.WANT_HANDS | bxr.abi.WANT_ANCHORS | bxr.abi.WANT_PLANES
+const NONE: u32 = 65535
+const CAMP_RADIUS: f32 = 3.6
+const PI: f32 = 3.14159265
+const TURN: f32 = 6.28318531
+
+fn v(x: f32, y: f32, z: f32) -> math.Vec3 { math.Vec3.new(x, y, z) }
+fn xyz(b: [f32], i: u64) -> math.Vec3 { v(b[i], b[i + 1], b[i + 2]) }
+fn put(mut b: [f32], i: u64, a: math.Vec3) { b[i] = a.x; b[i + 1] = a.y; b[i + 2] = a.z }
+fn facing(yaw: f32) -> math.Vec3 { v(-std.f32.sin(yaw), 0.0, -std.f32.cos(yaw)) }
+fn flat(a: math.Vec3) -> math.Vec3 { v(a.x, 0.0, a.z) }
+fn clip(x: f32, lo: f32, hi: f32) -> f32 { std.f32.clamp(x, lo, hi) }
+fn in_range(a: f32, b: f32, distance: f32) -> bool { (a - b).abs() <= distance }
+fn flag(x: bool) -> f32 { if x { 1.0 } else { 0.0 } }
+fn bit(i: u32) -> u32 { 1u32 << (i % 32) }
+fn has(n: u32, i: u32) -> bool { (n & bit(i)) != 0 }
+fn count(mask: u32) -> u32 {
+    let n = 0u32
+    let m = mask
+    while m != 0 { m = m & (m - 1); n += 1 }
+    n
+}
+fn factor(size: u32) -> f32 {
+    // At human scale one game unit is 3.75 mm. A 1.6 m eye height is 426.67 units.
+    match size { SIZE_MICRO => 0.22, SIZE_INSECT => 2.1, SIZE_TOY => 5.6, SIZE_HUMAN => 266.66667, _ => 1.0 }
+}
+fn value(id: u32) -> f32 { if id == NONE { -1.0 } else { id.to_f32() } }
+fn id_at(x: f32) -> u32 { if x < 0.0 { NONE } else { x.to_u32() } }
+
+/// Only numeric IDs and properties cross the boundary. No scripts in a level packet.
+@derive(Copy)
+struct Node {
+    kind: u32
+    sub: u32
+    home: math.Vec3
+    pos: math.Vec3
+    half: math.Vec3
+    goal: math.Vec3
+    amount: f32
+    param: f32
+    angle: f32
+    tag: u32
+    flags: u32
+    yaw: f32 = 0.0
+    rot: math.Quat = math.Quat.IDENTITY
+    vel: math.Vec3 = math.Vec3.ZERO
+    time: f32 = 0.0
+    state: f32 = 0.0
+    stride: f32 = 0.0
+    gaze: f32 = 0.0
+    nod: f32 = 0.0
+    visible: bool = true
+    body: bxr.phys.BodyId = bxr.phys.BodyId { slot: 0, gen: 0 }
+}
+
+@derive(Copy)
+struct RecipeData {
+    build: bool
+    id: u32
+    rank: u32
+    effect: u32
+    price: [u32; 16]
+}
+
+@derive(Copy)
+struct Structure {
+    zone: u32
+    kind: u32
+    pos: math.Vec3
+    yaw: f32
+    length: f32
+    size: f32
+    link: u32 = 0
+}
+
+/// The durable part of an expedition. Stored as numbers with explicit field offsets,
+/// never as a memory image of live engine handles.
+struct Journey {
+    mode: u32 = 0
+    seed: u32 = 1
+    zone: u32 = 0
+    pos: math.Vec3 = math.Vec3.ZERO
+    yaw: f32 = 0.0
+    spawn: math.Vec3 = math.Vec3.ZERO
+    size: u32 = SIZE_ANT
+    hp: f32 = 100.0
+    food: f32 = 100.0
+    stamina: f32 = 100.0
+    clock: f32 = 115.0
+    timer: f32 = 0.0
+    visited: u32 = 0
+    cleared: u32 = 0
+    cores: u32 = 0
+    secrets: u32 = 0
+    seen: u32 = 0
+    photos: u32 = 0
+    tamed: u32 = 0
+    errands: u32 = 0
+    gear: u32 = 0
+    ending: u32 = 0
+    respawns: u32 = 0
+    crafted: u32 = 0
+    gathered: u32 = 0
+    jumped: u32 = 0
+    companion: u32 = NONE
+    lamp: bool = false
+    intro: u32 = 0
+    checkpoint: u32 = 0
+    distance: f32 = 0.0
+    inventory: [u32; 16] = [0u32; 16]
+    levels: [u32; 16] = [0u32; 16]
+    trust: [u32; 16] = [0u32; 16]
+    systems: [u32; 64] = [0u32; 64]
+    crops: [f32; 1024] = [0.0f32; 1024]
+    builds: Vec<Structure> = []
+}
+
+fn Journey.infinite(p: Journey) -> bool { p.mode == MODE_CREATIVE || p.mode == MODE_ENGINEERING }
+fn Journey.calm(p: Journey) -> bool {
+    p.infinite() || p.mode == MODE_SAFARI || p.mode == MODE_RELAX || p.mode == MODE_PUZZLE
+}
+fn Journey.geared(p: Journey, item: u32) -> bool { has(p.gear, item) }
+fn Journey.solved(p: Journey) -> bool { has(p.cleared, p.zone) }
+fn Journey.recovered(p: Journey) -> bool { has(p.cores, p.zone) }
+fn Journey.scale(p: Journey) -> f32 { factor(p.size) }
+fn Journey.system(p: Journey, i: u32) -> u32 { p.systems[(p.zone * 4 + i % 4).to_u64()] }
+fn Journey.set_system(mut p: Journey, i: u32, n: u32) { p.systems[(p.zone * 4 + i % 4).to_u64()] = n }
+fn Journey.crop(p: Journey, tag: u32) -> u64 { p.zone.to_u64() * LAYOUT_CROPS_PER_ZONE + tag.to_u64() % LAYOUT_CROPS_PER_ZONE }
+fn Journey.unlocked(p: Journey) -> u32 {
+    if p.infinite() || p.mode == MODE_RELAX { return 31 }
+    let mask = bit(SIZE_ANT)
+    if count(p.cores) >= 1 || p.mode == MODE_PUZZLE || p.geared(GEAR_DIAL) { mask |= bit(SIZE_INSECT) }
+    if count(p.cores) >= 2 || p.geared(GEAR_DIAL) || p.mode == MODE_PUZZLE { mask |= bit(SIZE_MICRO) }
+    if count(p.cores) >= 4 || (p.geared(GEAR_DIAL) && p.levels[GEAR_DIAL.to_u64()] >= 2) { mask |= bit(SIZE_TOY) }
+    if p.ending >= MODEFLAG_RESTORE { mask |= bit(SIZE_HUMAN) }
+    mask
+}
+
+struct Game {
+    p: Journey = Journey {}
+    scene: Scene
+    nodes: Vec<Node> = []
+    recipes: Vec<RecipeData> = []
+    phys: bxr.phys.Physics
+    radius: f32 = 30.0
+    zone_count: u32 = 6
+    puzzle: u32 = 0
+    home: math.Vec3 = math.Vec3.ZERO
+    sky: math.Vec3 = math.Vec3.ONE
+    horizon: math.Vec3 = math.Vec3.ONE
+    ground_color: math.Vec3 = math.Vec3.ONE
+    sun: math.Vec3 = math.Vec3.ONE
+    fog: f32 = 60.0
+    vel: math.Vec3 = math.Vec3.ZERO
+    grounded: bool = true
+    climbing: bool = false
+    gliding: bool = false
+    wet: f32 = 0.0
+    blink: f32 = 0.0
+    danger: f32 = 0.0
+    invuln: f32 = 0.0
+    cooldown: f32 = 0.0
+    grace: f32 = 0.0
+    riding: u32 = NONE
+    ride_clock: f32 = 0.0
+    route: u32 = NONE
+    start: math.Vec3 = math.Vec3.ZERO
+    destination: math.Vec3 = math.Vec3.ZERO
+    duration: f32 = 0.0
+    elapsed: f32 = 0.0
+    action: u32 = ACT_NONE
+    near: u32 = NONE
+    focus: u32 = NONE
+    target_build: u32 = NONE
+    target: u32 = NONE
+    held: u32 = NONE
+    spinning: f32 = 0.0
+    tether: f32 = 0.0
+    pivot: math.Vec3 = math.Vec3.ZERO
+    aim: math.Vec3 = math.Vec3.ZERO
+    origin: math.Vec3 = math.Vec3.ZERO
+    dir: math.Vec3 = math.Vec3.ZERO
+    reach: f32 = 3.6
+    comfort: bool = false
+    safe: bool = false
+    arachno: bool = false
+    quality: f32 = 1.0
+    notice: u32 = 0
+    arg: u32 = 0
+    qty: u32 = 0
+    notify: u32 = 0
+    preview: math.Vec3 = math.Vec3.ZERO
+    preview_yaw: f32 = 0.0
+    preview_on: bool = false
+    can_place: bool = false
+    revision: u32 = 0
+    next_zone: u32 = NONE
+    next_door: u32 = 0
+    work: f32 = 0.0
+    strength: f32 = 0.0
+    hazard: f32 = 0.0
+    active: bool = false
+    charge: f32 = 0.0
+    weather: u32 = 0
+    challenge: u32 = 0
+    amount: u32 = 0
+    goal: u32 = 0
+    pinned: u32 = NONE
+    countdown: f32 = 0.0
+    riding_build: bool = false
+    peer: math.Vec3 = math.Vec3.ZERO
+    peer_yaw: f32 = 0.0
+    peer_on: bool = false
+    peer_size: f32 = 1.0
+}
+
+fn setup(mut w: bxr.World) -> Game {
+    w.walks()
+    Game { scene: Scene.new(mut w), phys: bxr.phys.Physics.new() }
+}
+
+fn Game.tell(mut g: Game, msg: u32, arg: u32 = 0, qty: u32 = 0) {
+    g.notify = (g.notify + 1) % 1000000
+    g.notice = msg
+    g.arg = arg
+    g.qty = qty
+}
+fn Game.change(mut g: Game) { g.revision = (g.revision + 1) % 1000000 }
+
+fn Game.begin(mut g: Game, mode: u32, seed: u32) {
+    g.p = Journey { mode, seed }
+    g.p.builds.reserve(LAYOUT_BUILD_SLOTS)
+    g.p.visited = 1
+    g.peer_on = false
+    g.cooldown = 0.0
+    g.challenge = 0
+    if g.p.infinite() || mode == MODE_RELAX || mode == MODE_SAFARI {
+        g.p.visited = bit(g.zone_count) - 1
+        g.p.gear = 16383
+        for i in 0..16u64 { g.p.levels[i] = 1 }
+    }
+    if mode == MODE_PUZZLE || mode == MODE_ESCAPE {
+        g.p.gear = bit(GEAR_CLAWS) | bit(GEAR_LAMP)
+        g.p.lamp = true
+        g.p.levels[GEAR_CLAWS.to_u64()] = 1
+        g.p.levels[GEAR_LAMP.to_u64()] = 1
+        for i in 0..13u64 { g.p.inventory[i] = 3 }
+    }
+    if mode == MODE_EXPEDITION { g.p.gear = bit(GEAR_SCOOP); g.p.levels[GEAR_SCOOP.to_u64()] = 1 }
+    if mode == MODE_SURVIVAL { g.p.clock = 275.0 }
+    if mode == MODE_DAILY { g.challenge = seed % 5 }
+    g.p.intro = 0
+    g.revision = 0
+    g.notify = 0
+    g.notice = 0
+    g.next_zone = NONE
+}

@@ -1,0 +1,239 @@
+/// Mechanisms in the six rooms share three configurable controls. The fourth
+/// memory word records how the room was solved (machine, bypass, or cooperative).
+namespace shrunk
+
+fn Game.hoist(g: Game, goal: math.Vec3) -> math.Vec3 {
+    v(goal.x + (g.p.system(0).to_f32()-2.0)*2.5, 0.0, goal.z + (g.p.system(1).to_f32()-1.0)*2.5)
+}
+
+fn Game.solve(mut g: Game, method: u32) {
+    if g.p.solved() { return }
+    g.p.cleared |= bit(g.p.zone)
+    g.p.set_system(3,method)
+    g.work = 1.0
+    for i in 0..g.nodes.len() {
+        if g.nodes[i].kind == KIND_DOOR { g.nodes[i].visible = false }
+    }
+    g.tell(MSG_FIXED,g.puzzle,method)
+    g.change()
+}
+
+fn Game.turn(mut g: Game, id: u32, back: bool = false) {
+    if g.p.solved() { g.tell(MSG_POWERED,g.p.zone); return }
+    let n = g.nodes[id.to_u64()]
+    let channel = n.sub
+    let steps = std.num.max(2u32,n.amount.to_u32())
+    let inc = if back { steps - 1 } else { 1u32 }
+    let next = (g.p.system(channel) + inc) % steps
+    g.p.set_system(channel,next)
+    g.nodes[id.to_u64()].state = next.to_f32()
+    g.tell(MSG_MOVE,channel,next)
+    if g.puzzle == 3 && channel == 2 {
+        // The spring actually fires the marble. With the points set wrongly
+        // it misses the first domino and rolls back to the launch cup.
+        g.launch_ball()
+    }
+    if g.puzzle == 5 && channel == 2 {
+        // Reverse the electromagnet to release the load into the brass socket.
+        g.active = next == 1
+    }
+    if g.puzzle == 2 && channel == 0 {
+        g.active = next == 1
+    }
+    g.change()
+}
+
+fn Game.launch_ball(mut g: Game) {
+    if g.p.solved() { return }
+    if g.held != NONE { g.drop(false) }
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        if n.kind != KIND_LOOSE { continue }
+        g.phys.teleport(n.body,n.home,math.Quat.IDENTITY)
+        let direction = flat(n.goal.sub(n.home)).normalize_or_zero()
+        let across = v(-direction.z,0.0,direction.x)
+        let error = (g.p.system(0).to_f32()-1.0)*1.8 + (g.p.system(1).to_f32()-2.0)*1.36
+        g.phys.set_velocity(n.body,direction.scale(7.8).add(across.scale(error)),math.Vec3.ZERO)
+        g.nodes[i].time = 3.3
+        g.tell(MSG_JUMPER)
+    }
+    g.active = true
+}
+
+fn Game.drop(mut g: Game, thrown: bool) {
+    if g.held.to_u64() >= g.nodes.len() { return }
+    let n = g.nodes[g.held.to_u64()]
+    if n.kind == KIND_LOOSE {
+        let speed = if thrown { g.dir.scale(8.0*std.f32.sqrt(g.p.scale())).add(v(0.0,1.4,0.0)) } else { math.Vec3.ZERO }
+        g.phys.release(n.body,speed,math.Vec3.ZERO)
+        g.tell(MSG_DROPPED)
+    }
+    g.held = NONE
+    g.climbing = false
+}
+
+fn Game.grab(mut g: Game, index: u32) {
+    let n = g.nodes[index.to_u64()]
+    if n.kind != KIND_LOOSE { return }
+    if g.p.scale() < 0.95 && !g.p.geared(GEAR_MAGNET) { g.tell(MSG_TIGHT); return }
+    g.held = index
+    g.tell(MSG_DROP_OFF)
+}
+
+fn Game.bodies(mut g: Game, dt: f32, c: [f32]) {
+    let load = false
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        if n.kind != KIND_LOOSE { continue }
+        load = true
+        if i.to_u32() == g.held {
+            let target = if c[CONTROL_GRIP] > 0.0 { xyz(c,CONTROL_HAND_X) } else { g.origin.add(g.dir.scale(2.7*std.f32.sqrt(g.p.scale()))) }
+            target.y = std.f32.max(n.half.x+0.02,target.y)
+            g.phys.hold(n.body,target,math.Quat.IDENTITY,0.95)
+        } else {
+            let d = flat(n.pos.sub(g.p.pos))
+            let edge = n.half.x + g.p.scale()*0.4
+            if d.dot(d) < edge*edge && (n.pos.y-g.p.pos.y).abs() < g.p.scale()*1.7 {
+                let drive = d.normalize_or_zero().scale(std.f32.max(0.0,g.vel.dot(d.normalize_or_zero()))*7.2*g.p.scale())
+                g.phys.push(n.body,drive,n.pos)
+            }
+            if g.puzzle == 5 && g.p.system(2) == 1 && !g.p.solved() {
+                let magnet = g.hoist(n.goal).add(v(0.0,1.32,0.0))
+                let force = magnet.sub(n.pos).scale(14.0).sub(g.phys.velocity(n.body).scale(6.0)).add(v(0.0,9.81,0.0))
+                g.phys.push(n.body,force.scale(n.amount),n.pos)
+            }
+            if g.p.geared(GEAR_MAGNET) && c[CONTROL_HELD] > 0.0 && d.length() < 8.0 + 4.0*g.p.levels[GEAR_MAGNET.to_u64()].to_f32() {
+                let force = g.origin.add(g.dir.scale(2.0)).sub(n.pos).scale(7.0).sub(g.phys.velocity(n.body).scale(4.2))
+                g.phys.push(n.body,force.scale(n.amount),n.pos)
+            }
+        }
+    }
+    if !load { return }
+    g.phys.step(dt)
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        if n.kind != KIND_LOOSE { continue }
+        let (at,turn) = g.phys.pose(n.body)
+        n.pos = at
+        n.rot = turn
+        n.vel = g.phys.velocity(n.body)
+        if n.time > 0.0 { n.time = std.f32.max(0.0,n.time-dt) }
+        if at.y < -1.0 || at.x.abs() > g.radius || at.z.abs() > g.radius ||
+            (g.puzzle == 3 && g.active && !g.p.solved() && g.work == 0.0 && n.time <= 0.0 && g.held == NONE) {
+            g.phys.teleport(n.body,n.home,math.Quat.IDENTITY)
+            g.phys.set_velocity(n.body,math.Vec3.ZERO,math.Vec3.ZERO)
+            g.active = false
+            g.tell(MSG_TRY_AGAIN)
+        }
+        g.nodes[i] = n
+    }
+}
+
+fn Game.machinery(mut g: Game, dt: f32) {
+    if g.p.solved() { return }
+    let connected = 0u32
+    let controls = 0u32
+    let weight = 0.0f32
+    let trigger = false
+    let direct = false
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        if n.kind == KIND_CONTROL {
+            controls += 1
+            let state = g.p.system(n.sub)
+            if n.param.to_u32() == state { connected += 1 }
+            g.nodes[i].state = state.to_f32()
+        }
+        if n.kind == KIND_LOOSE {
+            let d = flat(n.pos.sub(n.goal))
+            if g.puzzle == 2 && n.pos.y < n.goal.y+1.0 && d.length() < 1.55 && g.held != i.to_u32() {
+                // Torque is highest at the outer end of the pencil.
+                weight += n.amount * std.f32.max(0.0,2.1-d.length())
+            }
+            if g.puzzle == 3 && d.length() < 0.84 && n.vel.length() > 0.75 { trigger = true }
+            if g.puzzle == 5 && d.length() < 1.1 && n.pos.y < n.goal.y + 0.85 && g.p.system(2) == 0 && g.held != i.to_u32() { trigger = true }
+        }
+        if n.kind == KIND_PAD && near_pad(g.p.pos,n) {
+            if g.puzzle == 2 { weight += 0.32*g.p.scale()*g.p.scale()*g.p.scale() }
+            if g.puzzle == 4 && g.p.size == SIZE_MICRO && g.p.lamp { direct = true }
+        }
+    }
+    if controls == 0 { return }
+    let power = 0.0f32
+    let time = 1.0f32
+    if g.puzzle == 0 {
+        // Sprinkler thrust is the dot product of nozzle and paddle directions.
+        for n in g.nodes {
+            if n.kind != KIND_CONTROL { continue }
+            let diff = TURN * (n.state - n.param) / n.amount
+            power = std.f32.max(0.0,std.f32.cos(diff))
+        }
+        time = 1.28
+    } else if g.puzzle == 1 {
+        // Three elbows in series. Partial flow leaks away before it fills the trap.
+        power = connected.to_f32()/controls.to_f32()
+        time = 1.65
+    } else if g.puzzle == 2 {
+        power = if g.p.system(0) == 1 { clip(weight/1.38,0.0,1.0) } else { 0.0 }
+        time = 0.85
+    } else if g.puzzle == 3 {
+        power = if trigger || g.work > 0.0 { 1.0 } else { 0.0 }
+        time = 1.62
+    } else if g.puzzle == 4 {
+        power = if direct { 1.0 } else { connected.to_f32()/controls.to_f32() }
+        time = 0.82
+    } else {
+        power = if trigger { 1.0 } else { 0.0 }
+        time = 0.54
+    }
+    g.strength = power
+    g.work = clip(g.work + dt*(if power >= 0.96 { power/time } else { -0.95 }),0.0,1.0)
+    if g.work >= 0.999 { g.solve(if direct { 2 } else { 1 }) }
+}
+
+fn near_pad(pos: math.Vec3,n: Node) -> bool {
+    inside(pos,n.pos,n.half,0.0) && (pos.y-n.pos.y).abs() <= 1.1
+}
+
+fn Game.moving_parts(mut g: Game, dt: f32) {
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        let time = g.p.timer + n.param
+        if n.kind == KIND_HAZARD || n.kind == KIND_LASER {
+            let t = 0.5 + 0.5*std.f32.sin(time*n.amount)
+            n.pos = n.home.add(n.goal.sub(n.home).scale(t))
+            n.time += dt
+            n.visible = !(g.p.solved() && (n.flags & 1) != 0)
+            if n.visible && inside(g.p.pos,n.pos,n.half,g.p.scale()*0.22) && g.p.pos.y < n.pos.y+n.half.y && g.p.pos.y+1.5*g.p.scale() > n.pos.y-n.half.y {
+                g.hurt(15.0)
+            }
+        } else if n.kind == KIND_WAYMARK && g.puzzle == 5 {
+            let dest = g.hoist(n.goal)
+            n.pos = n.pos.add(dest.sub(n.pos).scale(std.f32.min(1.0,dt*9.0)))
+        } else if n.kind == KIND_MOVING {
+            let t = if g.p.solved() { 0.5 + 0.5*std.f32.sin(time*n.amount) } else { 0.0 }
+            let dest = n.home.add(n.goal.sub(n.home).scale(t))
+            if inside(g.p.pos,n.pos,n.half,0.0) && in_range(g.p.pos.y,n.pos.y+n.half.y,0.12) {
+                g.p.pos = g.p.pos.add(dest.sub(n.pos))
+            }
+            n.pos = dest
+        } else if n.kind == KIND_WATER {
+            n.visible = !(g.puzzle == 1 && g.p.solved())
+        } else if n.kind == KIND_DOOR { n.visible = !g.p.solved() }
+        else if n.kind == KIND_RESOURCE || n.kind == KIND_CACHE {
+            n.visible = g.p.crops[g.p.crop(n.tag)] <= g.p.timer
+            if n.visible { n.time += dt }
+        } else if n.kind == KIND_RIDE {
+            if g.route == KIND_RIDE && g.duration > 0.0 && n.home.distance(g.start) < 6.0 {
+                n.pos = g.p.pos.add(v(0.0,-0.26,0.0))
+            } else { n.pos = n.home }
+            n.state = flag(g.p.solved())
+        } else if n.kind == KIND_UPDRAFT {
+            n.visible = g.p.solved()
+            if n.visible && inside(g.p.pos,n.pos,n.half,0.0) && g.p.pos.y < n.pos.y+n.half.y {
+                g.vel.y = 7.1
+            }
+        } else { continue }
+        g.nodes[i] = n
+    }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "shrunk-vr",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "A miniature adventure across six parts of one home, built in Blood and Blood XR.",
+  "homepage": "https://nearbycoder.github.io/shrunk-vr/",
+  "repository": "https://github.com/nearbycoder/shrunk-vr",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "setup": "sh tools/setup.sh",
+    "build": "node tools/build.mjs",
+    "start": "node tools/serve.mjs",
+    "dev": "node tools/build.mjs && node tools/serve.mjs",
+    "test": "node tools/test.mjs",
+    "test:browser": "node --test --test-concurrency=1 tests/browser/*.test.mjs",
+    "test:native": "node tools/native.mjs",
+    "publish:pages": "node tools/publish.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource/anton": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "iwer": "2.10.0",
+    "playwright-core": "1.66.1"
+  }
+}

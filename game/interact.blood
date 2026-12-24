@@ -1,0 +1,277 @@
+namespace shrunk
+
+fn Node.selectable(n: Node) -> bool {
+    n.visible && n.kind != KIND_SOLID && n.kind != KIND_WATER && n.kind != KIND_HAZARD &&
+    n.kind != KIND_WALL && n.kind != KIND_MOVING && n.kind != KIND_DOOR && n.kind != KIND_LASER &&
+    n.kind != KIND_UPDRAFT && n.kind != KIND_DROP && n.kind != KIND_PAD && n.kind != KIND_WAYMARK
+}
+
+fn Game.reachable(g: Game, n: Node) -> bool {
+    let d = n.pos.sub(g.p.pos.add(v(0.0,0.86*g.p.scale(),0.0))).abs()
+    let delta = d.sub(n.half).max(math.Vec3.ZERO)
+    delta.dot(delta) <= g.reach*g.reach
+}
+
+fn Game.select(mut g: Game) {
+    g.near = NONE
+    g.focus = NONE
+    g.target_build = NONE
+    g.target = NONE
+    g.action = ACT_NONE
+    let best = -100.0f32
+    let focus = -100.0f32
+    let goal = 100000.0f32
+    let unlocked = g.p.recovered()
+    let puzzle = !g.p.solved() && g.p.mode == MODE_PUZZLE
+    let need_control = !unlocked && !g.p.solved()
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        if n.kind == KIND_PAD && g.held != NONE {
+            if goal > 0.1 { goal = 0.1; g.target = i.to_u32() }
+            continue
+        }
+        if !n.selectable() { continue }
+        let delta = n.pos.sub(g.origin)
+        let d = delta.length()
+        let dot = delta.normalize_or_zero().dot(g.dir)
+        let span = std.f32.max(n.half.x,n.half.y)
+        let reach = g.reachable(n)
+        let score = dot*3.6 - d*0.2 + (if n.kind == KIND_RESOURCE { 0.0 } else { 0.25 })
+        let ray = dot > 0.0 && (1.0-dot*dot)*d*d < (span+0.28)*(span+0.28)
+        if dot > 0.88 && d < 35.0 && score > focus {
+            g.focus = i.to_u32()
+            focus = score
+        }
+        let closeness = n.pos.distance(g.p.pos)
+        let priority = if ray { 7.0 } else { 0.0 }
+        if (reach && (dot > 0.06 || closeness < 2.25*g.p.scale())) || (n.kind == KIND_ANCHOR && ray && d < 20.0 && g.p.geared(GEAR_HOOK)) {
+            if score + priority > best && !(n.kind == KIND_CRITTER && g.riding == n.sub) {
+                best = score + priority
+                g.near = i.to_u32()
+            }
+        }
+        let cost = 100001.0f32
+        if n.kind == KIND_CONTROL && need_control {
+            let correct = g.p.system(n.sub) == n.param.to_u32()
+            cost = 1.0 + n.sub.to_f32() + (if correct { 14.0 } else { 0.0 })
+            if g.puzzle == 2 && correct { cost = 30.0 }
+            if g.puzzle == 3 && n.sub == 2 { cost = 4.0 }
+            if g.puzzle == 5 && n.sub == 2 && g.p.system(0) == 2 && g.p.system(1) == 1 { cost = 0.5 }
+        }
+        if n.kind == KIND_LOOSE && g.puzzle == 2 && need_control { cost = 4.0 }
+        if n.kind == KIND_CORE && !puzzle { cost = 20.0 }
+        if n.kind == KIND_RIDE && g.p.solved() && !unlocked && g.p.pos.z > n.goal.z+3.0 && n.home.z > n.goal.z { cost = 8.0 }
+        if n.kind == KIND_EXIT && n.sub == g.p.zone+1 && unlocked { cost = 1.0 }
+        if n.kind == KIND_FINISH && unlocked { cost = 1.0 }
+        if g.p.mode == MODE_SAFARI && n.kind == KIND_CRITTER && !has(g.p.photos,n.sub) { cost = d*0.02 }
+        if g.p.mode == MODE_EXPEDITION && n.kind == KIND_CACHE { cost = d*0.02 }
+        if g.pinned == i.to_u32() { cost = -10.0 }
+        if cost < goal { goal = cost; g.target = i.to_u32() }
+    }
+    let max_d = 1e5f32
+    for i in 0..g.p.builds.len() {
+        let s = g.p.builds[i]
+        if s.zone != g.p.zone { continue }
+        let d = g.p.pos.distance(s.pos)
+        if d > g.reach + s.length*0.5 || d >= max_d { continue }
+        let dot = s.pos.sub(g.origin).normalize_or_zero().dot(g.dir)
+        if dot < 0.35 && d > s.size { continue }
+        g.target_build = i.to_u32()
+        max_d = d
+    }
+    if g.near != NONE || g.target_build != NONE { g.action = ACT_USE }
+    if g.held != NONE { g.action = ACT_RELEASE }
+    if g.riding != NONE { g.action = ACT_RIDE }
+}
+
+fn Game.visit(mut g: Game, zone: u32, fast: bool) {
+    if zone >= g.zone_count { return }
+    if !has(g.p.visited,zone) && !g.p.infinite() && (fast || (zone > 0 && !has(g.p.cores,zone - 1))) {
+        g.tell(MSG_LOCKED,zone)
+        return
+    }
+    g.next_zone = zone
+    g.next_door = 0
+    g.detach()
+}
+
+fn Game.finish(mut g: Game, ending: u32) {
+    if count(g.p.cores) < g.zone_count { g.tell(MSG_LOCKED); return }
+    if ending == MODEFLAG_SHARED && count(g.p.secrets) < 3 { g.tell(MSG_NEED,16,3-count(g.p.secrets)); return }
+    if ending < MODEFLAG_RESTORE || ending > MODEFLAG_SHARED { return }
+    g.p.ending = ending
+    if ending == MODEFLAG_RESTORE { g.shift(SIZE_HUMAN) }
+    g.change()
+}
+
+fn Game.collect_core(mut g: Game, index: u32) {
+    if g.p.recovered() { return }
+    if !g.p.solved() {
+        if g.p.mode == MODE_PUZZLE { g.tell(MSG_LEVER,g.puzzle); return }
+        g.solve(2)
+    }
+    g.p.cores |= bit(g.p.zone)
+    g.p.food = std.f32.min(100.0,g.p.food+18.0)
+    g.p.hp = std.f32.min(100.0,g.p.hp+20.0)
+    g.reward(ITEM_CHIP,2)
+    g.nodes[index.to_u64()].visible = false
+    g.pinned = NONE
+    g.tell(MSG_CORE,g.p.zone,count(g.p.cores))
+    g.change()
+}
+
+fn Game.errand(mut g: Game, n: Node) {
+    if has(g.p.errands,g.p.zone) { g.tell(MSG_FOUND,g.p.zone); return }
+    let needed = n.amount.to_u32()
+    if n.sub >= 16 { return }
+    let supply = g.p.inventory[n.sub.to_u64()]
+    if supply < needed && !g.p.infinite() { g.tell(MSG_NEED,n.sub,needed-supply); return }
+    if !g.p.infinite() { g.p.inventory[n.sub.to_u64()] -= needed }
+    g.p.errands |= bit(g.p.zone)
+    g.reward(ITEM_CHIP,3)
+    g.reward(ITEM_FOIL,3)
+    g.reward(ITEM_BAND,3)
+    g.p.hp = 100.0
+    g.tell(MSG_GIVE,g.p.zone)
+    g.change()
+}
+
+fn Game.use_node(mut g: Game, index: u32, back: bool = false) {
+    if g.held != NONE { g.drop(false); return }
+    if g.riding != NONE { g.detach(); g.tell(MSG_ALIGHT); return }
+    if index.to_u64() >= g.nodes.len() {
+        if g.target_build != NONE { g.build_action() } else { g.tell(MSG_REACH) }
+        return
+    }
+    let n = g.nodes[index.to_u64()]
+    if !n.selectable() { return }
+    if !g.reachable(n) && n.kind != KIND_ANCHOR { g.tell(MSG_REACH); return }
+    match n.kind {
+        KIND_RESOURCE | KIND_CACHE => g.harvest(index)
+        KIND_CRITTER => g.befriend(n)
+        KIND_CORE => g.collect_core(index)
+        KIND_EXIT => g.visit(n.sub,false)
+        KIND_CONTROL => g.turn(index,back)
+        KIND_LOOSE => g.grab(index)
+        KIND_SECRET => {
+            g.p.secrets |= bit(g.p.zone)
+            g.nodes[index.to_u64()].visible = false
+            g.reward(ITEM_CHIP,2)
+            g.tell(MSG_SECRET,g.p.zone)
+            g.change()
+        }
+        KIND_PASSAGE => {
+            if g.p.scale() > n.param && n.param > 0.0 { g.tell(MSG_TIGHT); return }
+            g.go(n.goal,0.0,KIND_PASSAGE)
+            g.tell(MSG_ROUTE)
+        }
+        KIND_RIDE => {
+            if !g.p.solved() && !g.p.geared(GEAR_RAFT) && !g.p.infinite() { g.tell(MSG_LEVER,g.puzzle); return }
+            g.go(n.goal,std.f32.max(0.5,n.amount),KIND_RIDE)
+            g.tell(MSG_RIDING,20+g.p.zone)
+        }
+        KIND_LADDER => {
+            if n.param > 0.0 && !g.p.geared(GEAR_CLAWS) && g.p.size < SIZE_INSECT { g.tell(MSG_WANT_TOOL,GEAR_CLAWS); return }
+            g.go(n.goal,1.32,KIND_LADDER)
+        }
+        KIND_ANCHOR => g.hook()
+        KIND_FRIEND => g.errand(n)
+        KIND_FINISH => {
+            if count(g.p.cores) >= g.zone_count {
+                g.p.ending = MODEFLAG_END
+                g.tell(MSG_READY)
+            } else { g.tell(MSG_LOCKED) }
+        }
+        KIND_CHECKPOINT => {
+            g.p.spawn = n.goal
+            g.p.checkpoint = index+1
+            g.p.hp = 100.0
+            g.p.food = std.f32.max(75.0,g.p.food)
+            g.tell(MSG_SAVED)
+            g.change()
+        }
+        KIND_STATION => g.tell(MSG_BOOK)
+        _ => g.tell(MSG_INSPECT,index)
+    }
+}
+
+fn Game.action_now(mut g: Game, c: [f32]) {
+    let act = c[CONTROL_ACTION].to_u32()
+    if act == ACT_NONE { return }
+    let arg = id_at(c[CONTROL_ARG])
+    let other = c[CONTROL_ARG2]
+    if act == ACT_RESET { g.rescue(false); return }
+    if g.duration > 0.0 { return }
+    match act {
+        ACT_USE => g.use_node(if arg == NONE { g.near } else { arg }, other > 0.0)
+        ACT_JUMP => g.jump()
+        ACT_SHIFT => g.shift(arg)
+        ACT_CRAFT => g.craft(arg)
+        ACT_BUILD => g.place(arg,c[CONTROL_YAW]+other,xyz(c,CONTROL_TARGET_X),c[CONTROL_GRIP] > 0.0)
+        ACT_RECYCLE => g.recycle(if arg == NONE { g.target_build } else { arg })
+        ACT_PHOTO => g.photo()
+        ACT_AIM_HOOK => g.hook()
+        ACT_RELEASE => { g.drop(false); g.tether = 0.0 }
+        ACT_THROW => g.drop(true)
+        ACT_TELEPORT => g.blink_to(xyz(c,CONTROL_TARGET_X))
+        ACT_TRAVEL => g.visit(arg,true)
+        ACT_EAT => {
+            if g.p.inventory[ITEM_SEED.to_u64()] == 0 && !g.p.infinite() { g.tell(MSG_NO_SEED); return }
+            if !g.p.infinite() { g.p.inventory[ITEM_SEED.to_u64()] -= 1 }
+            g.p.food = std.f32.min(100.0,g.p.food+34.0)
+            g.p.hp = std.f32.min(100.0,g.p.hp+12.0)
+            g.tell(MSG_EAT)
+            g.change()
+        }
+        ACT_REST => g.rest()
+        ACT_END => g.finish(arg)
+        ACT_STORE => { g.p.intro = 1; g.change() }
+        ACT_PIN => { g.pinned = arg }
+        ACT_FEED => {
+            if g.near.to_u64() < g.nodes.len() && g.nodes[g.near.to_u64()].kind == KIND_CRITTER {
+                let n = g.nodes[g.near.to_u64()]
+                g.befriend(n)
+            } else { g.tell(MSG_REACH) }
+        }
+        ACT_RIDE => {
+            if g.riding != NONE { g.detach(); g.tell(MSG_ALIGHT) }
+            else if g.p.geared(GEAR_ROVER) { g.riding = 16; g.riding_build = true; g.tell(MSG_RIDING,16) }
+            else { g.tell(MSG_WANT_TOOL,GEAR_ROVER) }
+        }
+        ACT_RIDE_RAIL => g.build_action()
+        ACT_RECALL => {
+            g.drop(false)
+            for i in 0..g.nodes.len() {
+                let n = g.nodes[i]
+                if n.kind == KIND_LOOSE {
+                    g.phys.teleport(n.body,n.home,math.Quat.IDENTITY)
+                    g.phys.set_velocity(n.body,math.Vec3.ZERO,math.Vec3.ZERO)
+                }
+            }
+            g.active = false
+            g.tell(MSG_RETURNING)
+        }
+        ACT_GROW => {
+            if g.p.geared(GEAR_LAMP) { g.p.lamp = !g.p.lamp; g.change() }
+            else { g.tell(MSG_WANT_TOOL,GEAR_LAMP) }
+        }
+        ACT_CHANGE_TIME => {
+            if g.p.infinite() || g.p.mode == MODE_RELAX { g.p.clock = clip(other,0.0,420.0); g.change() }
+        }
+        ACT_PROBE => {
+            if !g.p.geared(GEAR_DRONE) { g.tell(MSG_WANT_TOOL,GEAR_DRONE); return }
+            let d = 1e5f32
+            let found = NONE
+            for i in 0..g.nodes.len() {
+                let n = g.nodes[i]
+                if !n.visible || (n.kind != KIND_RESOURCE && n.kind != KIND_CACHE && n.kind != KIND_SECRET) { continue }
+                if arg != NONE && n.sub != arg { continue }
+                let range = n.pos.distance(g.p.pos)
+                if range < d { d = range; found = i.to_u32() }
+            }
+            g.pinned = found
+            if found == NONE { g.tell(MSG_OUT) } else { g.tell(MSG_SCANNED,found) }
+        }
+        _ => {}
+    }
+}

@@ -1,0 +1,113 @@
+namespace shrunk
+
+fn Journey.load(mut p: Journey, b: [f32]) {
+    if b.len() < LAYOUT_SAVE_WORDS || b[OUT_VERSION] != 1.0 { return }
+    for i in 0..LAYOUT_SAVE_WORDS { if !b[i].is_finite() || b[i].abs() > 100000000.0 { return } }
+    p.read_fields(b)
+    p.pos = xyz(b, OUT_X)
+    p.spawn = xyz(b, OUT_SPAWN_X)
+    for i in 0..16u64 {
+        p.inventory[i] = clip(b[LAYOUT_INVENTORY + i], 0.0, 9999.0).to_u32()
+        p.levels[i] = clip(b[LAYOUT_LEVELS + i], 0.0, 3.0).to_u32()
+        p.trust[i] = clip(b[LAYOUT_TRUST + i], 0.0, 10.0).to_u32()
+    }
+    for i in 0..64u64 { p.systems[i] = clip(b[LAYOUT_SYSTEMS + i], 0.0, 65535.0).to_u32() }
+    for i in 0..1024u64 { p.crops[i] = b[LAYOUT_SAVED_CROPS + i] }
+    p.builds.truncate(0)
+    for i in 0..clip(b[OUT_BUILT], 0.0, 128.0).to_u64() {
+        let j = LAYOUT_BUILDS + i * LAYOUT_BUILD_STRIDE
+        p.builds.push(Structure {
+            zone: clip(b[j], 0.0, 15.0).to_u32()
+            kind: clip(b[j + 1], 0.0, 10.0).to_u32()
+            pos: xyz(b, j + 2)
+            yaw: b[j + 5]
+            length: clip(b[j + 6], 0.1, 25.0)
+            size: clip(b[j + 7], 0.1, 10.0)
+            link: clip(b[j + 8], 0.0, 128.0).to_u32()
+        })
+    }
+}
+
+fn Journey.save(p: Journey, mut b: [f32]) {
+    b[OUT_VERSION] = 1.0
+    p.write_fields(mut b)
+    put(mut b, OUT_X, p.pos)
+    put(mut b, OUT_SPAWN_X, p.spawn)
+    b[OUT_FACTOR] = p.scale()
+    b[OUT_DAY] = std.f32.floor(p.clock / 420.0)
+    b[OUT_UNLOCKED] = p.unlocked().to_f32()
+    b[OUT_BUILT] = p.builds.len().to_f32()
+    for i in 0..16u64 {
+        b[LAYOUT_INVENTORY + i] = p.inventory[i].to_f32()
+        b[LAYOUT_LEVELS + i] = p.levels[i].to_f32()
+        b[LAYOUT_TRUST + i] = p.trust[i].to_f32()
+    }
+    for i in 0..64u64 { b[LAYOUT_SYSTEMS + i] = p.systems[i].to_f32() }
+    // Harvest times persist across rooms, even while the geometry is unloaded.
+    for i in 0..1024u64 { b[LAYOUT_SAVED_CROPS + i] = p.crops[i] }
+    for i in 0..p.builds.len() {
+        let s = p.builds[i]
+        let j = LAYOUT_BUILDS + i * LAYOUT_BUILD_STRIDE
+        b[j] = s.zone.to_f32()
+        b[j + 1] = s.kind.to_f32()
+        put(mut b, j + 2, s.pos)
+        b[j + 5] = s.yaw
+        b[j + 6] = s.length
+        b[j + 7] = s.size
+        b[j + 8] = s.link.to_f32()
+    }
+}
+
+fn Game.report(g: Game, mut b: [f32]) {
+    g.p.save(mut b)
+    put(mut b, OUT_VX, g.vel)
+    b[OUT_VELOCITY] = flat(g.vel).length()
+    b[OUT_RIDING] = value(g.riding)
+    b[OUT_SAVED] = g.revision.to_f32()
+    b[OUT_CHALLENGE] = g.challenge.to_f32()
+    b[OUT_AMOUNT] = g.amount.to_f32()
+    b[OUT_GOAL] = g.goal.to_f32()
+    b[OUT_WEATHER] = g.weather.to_f32()
+    b[OUT_METHOD] = g.p.system(3).to_f32()
+    b[OUT_TARGET] = value(g.target)
+    b[OUT_NEAR] = value(g.near)
+    b[OUT_PROMPT] = g.action.to_f32()
+    b[OUT_NOTICE] = g.notice.to_f32()
+    b[OUT_ARG] = g.arg.to_f32()
+    b[OUT_QTY] = g.qty.to_f32()
+    b[OUT_NOTIFY] = g.notify.to_f32()
+    b[OUT_NEXT_ZONE] = value(g.next_zone)
+    b[OUT_NEXT_DOOR] = g.next_door.to_f32()
+    b[OUT_DANGER] = g.danger
+    b[OUT_FOCUS] = value(g.focus)
+    b[OUT_ACTIVE] = flag(g.active)
+    put(mut b, OUT_PIVOT_X, g.pivot)
+    b[OUT_LENGTH] = g.tether
+    b[OUT_GROUND] = flag(g.grounded)
+    b[OUT_BLINK] = g.blink
+    b[OUT_FADE] = g.invuln
+    put(mut b, OUT_AIM_POS_X, g.aim)
+    b[OUT_CHARGE] = g.charge
+    b[OUT_HELD] = value(g.held)
+    b[OUT_MOVING] = g.duration
+    b[OUT_TARGET_BUILD] = value(g.target_build)
+    b[OUT_COUNTDOWN] = g.countdown
+    b[OUT_ROUTE] = value(g.route)
+    b[OUT_CROSS] = g.wet
+    b[OUT_WORK] = g.work
+    b[OUT_STRENGTH] = g.strength
+    b[OUT_DETAIL] = flag(g.gliding)
+    b[OUT_JOB] = flag(g.climbing)
+    b[OUT_CAN_PLACE] = flag(g.can_place)
+    put(mut b,OUT_PREVIEW_X,g.preview)
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        let j = LAYOUT_OBJECTS + i * LAYOUT_OBJECT_STRIDE
+        put(mut b, j, n.pos)
+        b[j + 3] = flag(n.visible)
+        b[j + 4] = n.state
+        b[j + 5] = n.yaw
+        b[j + 6] = n.time
+        put(mut b, j + 7, n.vel)
+    }
+}

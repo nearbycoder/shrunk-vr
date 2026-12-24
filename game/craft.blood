@@ -1,0 +1,190 @@
+/// Costs are validated in full before anything leaves the bag. A placement
+/// rejected by the terrain never charges the player.
+namespace shrunk
+
+fn Journey.capacity(p: Journey) -> u32 {
+    if p.infinite() { return 9999 }
+    24 + 16*p.levels[GEAR_SATCHEL.to_u64()]
+}
+
+fn Game.reward(mut g: Game, id: u32, qty: u32) {
+    if id >= 16 { return }
+    let i = id.to_u64()
+    g.p.inventory[i] = std.num.min(g.p.capacity(), g.p.inventory[i] + qty)
+}
+
+fn Game.harvest(mut g: Game, index: u32) {
+    let j = index.to_u64()
+    let n = g.nodes[j]
+    if !n.visible || n.sub >= 16 { return }
+    let i = n.sub.to_u64()
+    if g.p.inventory[i] >= g.p.capacity() && n.kind != KIND_CACHE { g.tell(MSG_FULL, n.sub); return }
+    let extra = if g.p.geared(GEAR_SCOOP) { g.p.levels[GEAR_SCOOP.to_u64()] } else { 0u32 }
+    let amount = std.num.min(g.p.capacity()-g.p.inventory[i], n.amount.to_u32()+extra)
+    g.reward(n.sub, amount)
+    if n.kind == KIND_CACHE {
+        g.reward(ITEM_CHIP,2)
+        g.reward(ITEM_FOIL,2)
+        g.reward(ITEM_PLASTIC,2)
+    }
+    g.p.gathered += amount
+    let crop = g.p.crop(n.tag)
+    g.p.crops[crop] = g.p.timer + (if n.kind == KIND_CACHE { 160.0 } else if g.p.mode == MODE_SURVIVAL { 65.0 } else { 38.0 })
+    g.nodes[j].visible = false
+    g.tell(MSG_GOT,n.sub,amount)
+    g.change()
+}
+
+fn Game.pay(mut g: Game, r: RecipeData, times: u32) -> bool {
+    if g.p.infinite() { return true }
+    for i in 0..16u64 {
+        let need = r.price[i]*times
+        if g.p.inventory[i] < need { g.tell(MSG_NEED, i.to_u32(), need - g.p.inventory[i]); return false }
+    }
+    for i in 0..16u64 { g.p.inventory[i] -= r.price[i]*times }
+    true
+}
+
+fn Game.by_structure(g: Game, kind: u32, reach: f32) -> bool {
+    for s in g.p.builds {
+        if s.zone == g.p.zone && s.kind == kind && s.pos.distance(g.p.pos) < reach { return true }
+    }
+    false
+}
+
+fn Game.craft(mut g: Game, item: u32) {
+    for i in 0..g.recipes.len() {
+        let r = g.recipes[i]
+        if r.build || r.id != item { continue }
+        let j = r.effect.to_u64()
+        if j >= 16 { return }
+        let old = g.p.levels[j]
+        if old >= 3 || (old > 0 && (r.effect == GEAR_RAFT || r.effect == GEAR_ROVER || r.effect == GEAR_GLIDER || r.effect == GEAR_CLAWS || r.effect == GEAR_DRONE)) || (old >= 2 && r.effect == GEAR_DIAL) {
+            g.tell(MSG_DUPLICATE,item); return
+        }
+        if !g.p.infinite() && r.rank > count(g.p.cores) && g.p.mode != MODE_SURVIVAL && g.p.mode != MODE_EXPEDITION {
+            g.tell(MSG_LOCKED,item,r.rank); return
+        }
+        if old >= 1 && !g.p.infinite() && !g.by_structure(BUILD_BENCH,4.5) && g.p.zone != 5 {
+            g.tell(MSG_SHOP); return
+        }
+        if !g.pay(r,old+1) { return }
+        g.p.gear |= bit(r.effect)
+        g.p.levels[j] += 1
+        g.p.crafted += 1
+        if r.effect == GEAR_LAMP { g.p.lamp = true }
+        g.tell(MSG_MADE, item, old + 1)
+        g.change()
+        return
+    }
+}
+
+/// The hologram and the final structure both use this placement transform.
+/// No part of the host guesses a floor height or consumes a material.
+fn Game.plan(g: Game, id: u32, yaw: f32, at: math.Vec3, explicit: bool) -> Structure {
+    let long = id == BUILD_BRIDGE || id == BUILD_RAMP || id == BUILD_RAIL
+    let size = if long { 1.16 } else if id == BUILD_SHELTER { 2.15 } else { 1.36 }
+    let length = if id == BUILD_BRIDGE { 12.0 } else if id == BUILD_RAIL { 15.0 } else if id == BUILD_RAMP { 7.0 } else { 2.0*size }
+    let forward = facing(yaw)
+    let pos = if explicit { at } else { g.p.pos.add(forward.scale(length*0.5 + (if long { -0.38 } else { 1.25 }))) }
+    if !long { pos.y = g.floor(pos,pos.y + 0.6,0.0) }
+    Structure { zone: g.p.zone, kind: id, pos, yaw, length, size }
+}
+
+fn Game.allowed(g: Game, candidate: Structure) -> bool {
+    if g.p.builds.len() >= LAYOUT_BUILD_SLOTS || g.p.size == SIZE_HUMAN { return false }
+    let pos = candidate.pos
+    if pos.x.abs() > g.radius || pos.z.abs() > g.radius || pos.y < 0.0 || pos.y > 50.0 || pos.distance(g.p.pos) > 24.0 { return false }
+    if !g.p.infinite() {
+        for n in g.nodes {
+            if n.solid() && inside(pos,n.pos,n.half,0.16) && pos.y < n.pos.y+n.half.y-0.1 && pos.y+1.4 > n.pos.y-n.half.y { return false }
+        }
+    }
+    for s in g.p.builds {
+        if s.zone == g.p.zone && s.pos.distance(pos) < 0.45 && s.kind == candidate.kind { return false }
+    }
+    true
+}
+
+fn Game.place(mut g: Game, item: u32, yaw: f32, at: math.Vec3, explicit: bool) {
+    for i in 0..g.recipes.len() {
+        let r = g.recipes[i]
+        if !r.build || r.id != item { continue }
+        let candidate = g.plan(r.effect,yaw,at,explicit)
+        if !g.allowed(candidate) { g.tell(MSG_NO_ROOM); return }
+        if !g.pay(r,1) { return }
+        g.p.builds.push(candidate)
+        g.p.crafted += 1
+        g.tell(MSG_CONSTRUCTED,r.effect)
+        g.change()
+        return
+    }
+}
+
+fn Game.recycle(mut g: Game, index: u32) {
+    if index.to_u64() >= g.p.builds.len() { g.tell(MSG_REACH); return }
+    let s = g.p.builds[index.to_u64()]
+    if s.zone != g.p.zone || s.pos.distance(g.p.pos) > g.reach + s.length*0.5 + 2.0 { g.tell(MSG_REACH); return }
+    let _ = g.p.builds.swap_remove(index.to_u64()) ?? return
+    if !g.p.infinite() {
+        for i in 0..g.recipes.len() {
+            let r = g.recipes[i]
+            if r.build && r.effect == s.kind {
+                for j in 0..16u64 { g.reward(j.to_u32(),r.price[j]) }
+                break
+            }
+        }
+    }
+    g.tell(MSG_REMOVED,s.kind)
+    g.change()
+}
+
+fn Game.rest(mut g: Game) {
+    if !g.by_structure(BUILD_SHELTER,CAMP_RADIUS) && !g.p.calm() { g.tell(MSG_CAMP); return }
+    g.p.hp = 100.0
+    g.p.stamina = 100.0
+    g.p.spawn = g.p.pos
+    g.p.checkpoint = 1
+    g.p.food = std.f32.min(100.0,g.p.food + 25.0)
+    g.invuln = 5.0
+    g.tell(MSG_REST)
+    g.change()
+}
+
+fn Game.build_action(mut g: Game) {
+    if g.target_build.to_u64() >= g.p.builds.len() { g.tell(MSG_REACH); return }
+    let i = g.target_build.to_u64()
+    let s = g.p.builds[i]
+    if s.kind == BUILD_TOWER {
+        let dest = s.pos.add(v(0.0,5.0,0.0))
+        g.go(dest,1.42,KIND_LADDER)
+    } else if s.kind == BUILD_SHELTER {
+        g.rest()
+    } else if s.kind == BUILD_LAUNCHER {
+        g.vel = facing(s.yaw).scale(11.0).add(v(0.0,14.5,0.0))
+        g.grounded = false
+        g.tell(MSG_JUMPER)
+    } else if s.kind == BUILD_GATE || s.kind == BUILD_BEACON {
+        for offset in 1..g.p.builds.len() {
+            let other = g.p.builds[(i + offset) % g.p.builds.len()]
+            if other.kind != s.kind { continue }
+            if other.zone == g.p.zone { g.go(other.pos,0.0,KIND_WAYMARK) }
+            else { g.next_zone = other.zone; g.next_door = ((i+offset)%g.p.builds.len()).to_u32()+1 }
+            return
+        }
+        g.tell(MSG_BEACON)
+    } else if s.kind == BUILD_RAIL || s.kind == BUILD_RAMP || s.kind == BUILD_BRIDGE {
+        let offset = facing(s.yaw).scale(s.length*0.49)
+        let sign = if g.p.pos.sub(s.pos).dot(offset) > 0.0 { -1.0f32 } else { 1.0f32 }
+        let dest = s.pos.add(offset.scale(sign))
+        dest.y = s.floor(dest,0.0)
+        g.go(dest,if s.kind == BUILD_RAIL { 1.05 } else { 2.2 },KIND_RIDE)
+    } else if s.kind == BUILD_MILL {
+        if g.cooldown > 0.0 { g.tell(MSG_CHARGE); return }
+        g.reward(ITEM_CHIP,1)
+        g.cooldown = 18.0
+        g.tell(MSG_GOT,ITEM_CHIP,1)
+        g.change()
+    } else if s.kind == BUILD_BENCH { g.tell(MSG_BOOK) }
+    else { g.p.lamp = !g.p.lamp }
+}

@@ -1,0 +1,11 @@
+.work/
+.blood/
+.blood-*/
+node_modules/
+out/
+dist/
+.DS_Store
+.env*
+coverage/
+test-results/
+playwright-report/

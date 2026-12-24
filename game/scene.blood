@@ -1,0 +1,358 @@
+namespace shrunk
+
+@derive(Copy)
+struct Part {
+    e: bxr.Entity
+    at: math.Vec3
+    q: math.Quat
+    size: math.Vec3
+    parent: i32
+    motion: u32
+    rate: f32
+    phase: f32
+    lod: f32
+    shape: u32
+    coarse: bool = false
+    shown: bool = true
+}
+
+struct Scene {
+    meshes: Vec<bxr.MeshId> = []
+    mats: Vec<bxr.MaterialId> = []
+    parts: Vec<Part> = []
+    buildings: Vec<bxr.Entity> = []
+    rotors: Vec<Part> = []
+    plans: Vec<Part> = []
+    fixed: Vec<Part> = []
+    cursor: u64 = 0
+}
+
+fn Scene.new(mut w: bxr.World) -> Scene {
+    let s = Scene {}
+    for i in 0..=SHAPE_PETAL { s.meshes.push(w.mesh(mesh_for(i))) }
+    for i in 0..=SURFACE_GHOST { s.mats.push(w.material(material_for(i))) }
+    s
+}
+
+fn Scene.clear(mut s: Scene, mut w: bxr.World) {
+    w.clear()
+    s.buildings.truncate(0)
+    s.parts.truncate(0)
+    s.fixed.truncate(0)
+    s.rotors.truncate(0)
+    s.plans.truncate(0)
+    s.cursor = 0
+}
+
+fn Scene.assemble(mut s: Scene, mut w: bxr.World, b: [f32], built: bool) {
+    if built {
+        s.rotors.truncate(0)
+        for e in s.buildings { w.despawn(e) }
+        s.buildings.truncate(0)
+    }
+    for k in 0..(b.len() / LAYOUT_PART_STRIDE) {
+        let i = k * LAYOUT_PART_STRIDE
+        let shape = b[i].to_u64()
+        let mat = b[i+1].to_u64()
+        if shape >= s.meshes.len() || mat >= s.mats.len() { continue }
+        let size = xyz(b, i+6)
+        let at = xyz(b, i+3)
+        let q = quat_at(b, i+9)
+        let e = w.spawn(s.meshes[shape], s.mats[mat], at)
+        w.set_scale(e, size)
+        w.set_rot(e, q)
+        w.set_color(e, tint(b[i+2].to_u32()))
+        if shape == SHAPE_ROUND.to_u64() { w.set_param(e, std.f32.min(size.x, std.f32.min(size.y, size.z)) * 0.157) }
+        if mat == SURFACE_LABEL.to_u64() { w.set_param(e,b[i+15]) }
+        let part = Part {
+            e, at, q, size, shape: shape.to_u32()
+            parent: b[i+13].to_i32()
+            motion: b[i+14].to_u32()
+            rate: b[i+15]
+            phase: b[i+16]
+            lod: b[i+17]
+        }
+        if built {
+            s.buildings.push(e)
+            if part.motion == MOTION_PINWHEEL { s.rotors.push(part) }
+            continue
+        }
+        if part.parent != -1 || part.motion != MOTION_STILL { s.parts.push(part) }
+        else if part.lod > 0.0 || part.fine() { s.fixed.push(part) }
+    }
+}
+
+fn Scene.project(mut s: Scene, mut w: bxr.World, b: [f32]) {
+    for p in s.plans { w.despawn(p.e) }
+    s.plans.truncate(0)
+    for k in 0..(b.len() / LAYOUT_PART_STRIDE) {
+        let i = k*LAYOUT_PART_STRIDE
+        let shape = b[i].to_u64()
+        if shape >= s.meshes.len() { continue }
+        let size = xyz(b,i+6)
+        let at = xyz(b,i+3)
+        let e = w.spawn(s.meshes[shape],s.mats[SURFACE_GHOST.to_u64()],at)
+        w.set_scale(e,size)
+        s.plans.push(Part { e, at, size, q: quat_at(b,i+9), parent: -1, motion: 0, rate: 0.0, phase: 0.0, lod: 0.0, shape: shape.to_u32() })
+    }
+}
+
+fn environment(mut w: bxr.World, g: Game, f: bxr.input.Frame) {
+    let daylight = g.sunlight()
+    let weather = g.p.zone == 0 && g.weather == 5
+    let power = if weather { 0.46 } else { 1.0f32 }
+    let dusk = std.f32.max(0.0,1.0 - (daylight - 0.55).abs()*2.5)
+    let ember = v(0.78,0.18,0.055).scale(dusk)
+    w.env.sky_top = g.sky.scale(daylight*power).add(v(0.011,0.023,0.058))
+    w.env.sky_horizon = g.horizon.scale(daylight*power).add(ember)
+    w.env.sky_ground = g.ground_color.scale(0.42 + daylight*0.58)
+    w.env.sun_dir = v(-0.46,-1.0,1.65)
+    w.env.sun_color = g.sun.scale(daylight*power).add(ember.scale(1.65))
+    w.env.exposure = 1.07
+    w.env.fog_start = if g.p.size == SIZE_HUMAN { 480.0 } else { 6.0 }
+    w.env.fog_end = if g.p.size == SIZE_HUMAN { 1500.0 } else if weather { g.fog*0.75 } else { g.fog }
+    w.env.lamp = bxr.Lamp {}
+    if g.p.lamp {
+        w.env.lamp = bxr.Lamp {
+            pos: f.head.pos.add(f.head.forward().scale(1.2))
+            reach: (8.0+2.0*g.p.levels[GEAR_LAMP.to_u64()].to_f32()) * std.f32.sqrt(g.p.scale())
+            color: v(2.8,2.45,1.65)
+        }
+    }
+}
+
+fn Part.fine(a: Part) -> bool {
+    a.shape == SHAPE_GLOBE || a.shape == SHAPE_DOME || a.shape == SHAPE_REEL
+}
+
+fn Part.detail(mut a: Part, mut w: bxr.World, meshes: [bxr.MeshId], distance2: f32, quality: f32) {
+    if !a.fine() { return }
+    let span = std.f32.max(a.size.x,std.f32.max(a.size.y,a.size.z))
+    let range = (if a.coarse { 8.0 } else { 9.0 }) * quality * span + 1.7
+    let distant = distance2 > range*range
+    if distant == a.coarse { return }
+    a.coarse = distant
+    let proxy = if a.shape == SHAPE_GLOBE { SHAPE_SPHERE } else if a.shape == SHAPE_REEL { SHAPE_ROD } else { SHAPE_CAP }
+    let id = if distant { proxy } else { a.shape }
+    w.set_mesh(a.e,meshes[id.to_u64()])
+}
+
+fn Part.show(mut a: Part, mut w: bxr.World, on: bool) {
+    if a.shown != on {
+        a.shown = on
+        w.set_shown(a.e,on)
+    }
+}
+
+fn animate(mut w: bxr.World, a: Part, time: f32, parent: math.Quat, base: math.Vec3, scale: f32, state: f32, work: f32, height: f32) {
+    let p = a.at
+    let q = a.q
+    let x = time*a.rate + a.phase
+    match a.motion {
+        MOTION_STRIDE | MOTION_TREAD => {
+            // Both segments and the kneecap rotate around a shared hip.
+            let hip = v(0.0,a.rate.abs(),a.phase)
+            let sign = if a.rate < 0.0 { -1.0f32 } else { 1.0f32 }
+            let wave = std.f32.sin(time)*sign
+            let angle = if a.motion == MOTION_TREAD { 0.31 } else { 0.24 }
+            let turn = math.Quat.from_rotation_x(angle*wave)
+            q = turn.mul(q)
+            p = turn.mul_vec3(p.sub(hip)).add(hip)
+            p.y += a.rate.abs()*std.f32.max(0.0,0.13*std.f32.cos(time)*sign)
+        }
+        MOTION_BLINK => {
+            let cycle = x - std.f32.floor(x)
+            let aperture = clip((cycle-0.5).abs()*47.0,0.06,1.0)
+            w.set_scale(a.e,v(a.size.x,aperture*a.size.y,a.size.z).scale(scale))
+        }
+        MOTION_FLAP => {
+            let angle = (0.45+0.621*std.f32.sin(x))*(if p.x >= 0.0 { 1.0f32 } else { -1.0f32 })
+            let turn = math.Quat.from_rotation_z(angle)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_ORBIT => {
+            let turn = math.Quat.from_rotation_y(x)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_FLOAT => { p.y += 0.075*std.f32.sin(x); q = math.Quat.from_rotation_y(0.56*x).mul(q) }
+        MOTION_BOB => { p.y += 0.07*std.f32.sin(x) }
+        MOTION_WHEEL => {
+            let turn = math.Quat.from_rotation_y(state*a.rate + a.phase)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_LEVER => {
+            let turn = math.Quat.from_rotation_z((work-0.5)*a.rate + a.phase)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_PINWHEEL => { q = q.mul(math.Quat.from_rotation_z(x)) }
+        MOTION_SPIN => { q = math.Quat.from_rotation_y(x).mul(q) }
+        MOTION_SWAY => { q = math.Quat.from_rotation_z(0.07*std.f32.sin(x)).mul(q) }
+        MOTION_GAZE => { p.y += 0.045*std.f32.sin(x); p.x += 0.035*std.f32.cos(x) }
+        MOTION_CURL => { p.y += 0.13*std.f32.sin(x) }
+        MOTION_FAN => {
+            let turn = math.Quat.from_rotation_z(x)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_PIPE => {
+            let turn = math.Quat.from_rotation_z(state*a.rate+a.phase)
+            let center = v(0.0,1.55,0.0)
+            p = turn.mul_vec3(p.sub(center)).add(center)
+            q = turn.mul(q)
+        }
+        MOTION_TWIST => {
+            let turn = math.Quat.from_rotation_z(state*a.rate+a.phase)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_DRIP | MOTION_RAIN => {
+            let t = x - std.f32.floor(x)
+            p.y -= t*t*height
+            p.x += 0.27*t
+        }
+        MOTION_SPARKLE => {
+            p.y += std.f32.sin(x)*0.39
+            p.x += std.f32.cos(0.64*x)*0.67
+            w.set_scale(a.e,a.size.scale(0.72+0.45*std.f32.sin(3.0*x)))
+        }
+        MOTION_DRIVE => {
+            let angle = clip((work-a.phase)*9.0,0.0,1.0)*a.rate
+            q = math.Quat.from_rotation_z(angle).mul(q)
+            p.y -= 0.42*(1.0-std.f32.cos(angle))
+        }
+        MOTION_TAIL => {
+            let root = v(0.0,0.0,a.phase)
+            let turn = math.Quat.from_rotation_y(0.37*std.f32.sin(time*a.rate))
+            q = turn.mul(q)
+            p = turn.mul_vec3(p.sub(root)).add(root)
+        }
+        _ => {}
+    }
+    w.set_pos(a.e,base.add(parent.mul_vec3(p.scale(scale))))
+    w.set_rot(a.e,parent.mul(q))
+    if a.parent < -3 && a.motion != MOTION_SPARKLE && a.motion != MOTION_BLINK { w.set_scale(a.e,a.size.scale(scale)) }
+}
+
+fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    w.walks()
+    environment(mut w,g,f)
+    let eye = f.head.pos
+    let time = g.p.timer
+    let large = g.p.size == SIZE_HUMAN
+    let quality = if large { 5.0 } else { g.quality*std.f32.max(1.0,std.f32.sqrt(g.p.scale())) }
+    // Spread distant detail tests over six frames. Blood XR still performs
+    // stereo frustum culling of all visible instances every frame.
+    let fixed = g.scene.fixed.len()
+    let samples = if g.scene.cursor == 0 { fixed } else { fixed/6+1 }
+    if fixed > 0 {
+        for k in 0..samples {
+            let i = (k + g.scene.cursor) % fixed
+            let a = g.scene.fixed[i]
+            let d = a.at.sub(eye)
+            let range = a.lod * quality
+            g.scene.fixed[i].show(mut w,a.lod <= 0.0 || d.dot(d) < range*range)
+            g.scene.fixed[i].detail(mut w,g.scene.meshes,d.dot(d),quality)
+        }
+        g.scene.cursor = (g.scene.cursor + fixed/6 + 1) % fixed
+    }
+    for r in g.scene.rotors {
+        w.set_rot(r.e,r.q.mul(math.Quat.from_rotation_z(time*r.rate)))
+    }
+    let orientation = math.Quat.from_rotation_y(g.preview_yaw)
+    for i in 0..g.scene.plans.len() {
+        let p = g.scene.plans[i]
+        g.scene.plans[i].show(mut w,g.preview_on)
+        w.set_color(p.e,tint(if g.can_place { 0x5cffdf } else { 0xff4729 }))
+        w.set_rot(p.e,orientation.mul(p.q))
+        w.set_pos(p.e,g.preview.add(orientation.mul_vec3(p.at)))
+    }
+    for i in 0..g.scene.parts.len() {
+        let a = g.scene.parts[i]
+        let at = math.Vec3.ZERO
+        let turn = math.Quat.IDENTITY
+        let visible = true
+        let scale = 1.0f32
+        let phase = time
+        let state = 0.0f32
+        let height = 18.0f32
+        if a.parent >= 0 {
+            let id = a.parent.to_u64()
+            if id >= g.nodes.len() { continue }
+            let n = g.nodes[id]
+            visible = n.visible
+            at = n.pos
+            turn = if n.kind == KIND_LOOSE { n.rot } else { math.Quat.from_rotation_y(n.yaw) }
+            if n.kind == KIND_CRITTER {
+                phase = if a.motion == MOTION_STRIDE || a.motion == MOTION_TREAD { n.stride } else { time }
+                if n.sub >= SPECIES_MOUSE && a.motion != MOTION_TREAD && a.motion != MOTION_TAIL {
+                    let unit = n.tag.to_f32()*0.001
+                    let head = a.at.y > 1.21*unit && a.at.z < -0.61*unit
+                    if head {
+                        let pivot = v(0.0,1.944,-0.86).scale(unit)
+                        let look = math.Quat.from_rotation_y(n.gaze).mul(math.Quat.from_rotation_x(n.nod))
+                        at = at.add(turn.mul_vec3(pivot.sub(look.mul_vec3(pivot))))
+                        turn = turn.mul(look)
+                    }
+                    if a.at.y > 0.9*unit { at.y += 0.019*unit*std.f32.sin(time*2.422) }
+                }
+                if n.state == 3.0 && a.at.y > 0.5 { visible = false }
+            }
+            if n.kind == KIND_HAZARD || n.kind == KIND_LASER { phase = n.time }
+            if n.kind == KIND_CONTROL && g.p.solved() { phase = 0.0 }
+            state = n.state
+            if n.kind == KIND_CONTROL && a.motion == MOTION_DRIP { height = n.goal.y }
+        } else if a.parent == -2 {
+            visible = g.tether > 0.0
+            g.scene.parts[i].show(mut w,visible)
+            if visible {
+                let start = f.head.point(v(0.31,-0.32,-0.5).scale(g.p.scale()))
+                let rope = g.pivot.sub(start)
+                w.set_pos(a.e,start.add(rope.scale(0.5)))
+                w.set_rot(a.e,math.Quat.from_rotation_arc(math.Vec3.Y,rope.normalize_or_zero()))
+                w.set_scale(a.e,v(0.035,rope.length(),0.035))
+            }
+            continue
+        } else if a.parent == -3 { visible = g.weather == 5 && g.p.zone == 0 }
+        else if a.parent == -4 {
+            visible = g.peer_on
+            at = g.peer
+            turn = math.Quat.from_rotation_y(g.peer_yaw)
+            scale = g.peer_size
+        } else if a.parent == -5 { visible = g.p.solved() }
+        else if a.parent == -6 { visible = !g.p.solved() }
+        else if a.parent == -7 {
+            visible = g.p.geared(GEAR_DRONE)
+            at = g.p.pos.add(v(1.7,2.0,0.6).scale(g.p.scale()))
+            turn = math.Quat.from_rotation_y(time)
+        } else if a.parent == -8 || a.parent == -9 || a.parent == -10 {
+            visible = if a.parent == -8 { g.riding_build } else if a.parent == -9 { g.gliding } else { g.wet > 0.0 && g.p.geared(GEAR_RAFT) }
+            at = g.p.pos
+            turn = math.Quat.from_rotation_y(g.p.yaw)
+            scale = g.p.scale()
+        } else if a.parent == -11 { visible = large }
+        else if a.parent == -12 { visible = !large }
+        else if a.parent == -13 {
+            visible = !g.p.solved() && g.p.system(2) == 1
+            if visible {
+                for node in g.nodes {
+                    if node.kind == KIND_WAYMARK { at = node.pos }
+                }
+            }
+        }
+        if a.lod > 0.0 && visible {
+            let d = at.add(a.at).sub(eye)
+            let r = a.lod*quality
+            visible = d.dot(d) < r*r
+        }
+        g.scene.parts[i].show(mut w,visible)
+        if visible && a.fine() {
+            let d = at.add(turn.mul_vec3(a.at)).sub(eye)
+            g.scene.parts[i].detail(mut w,g.scene.meshes,d.dot(d),quality)
+        }
+        if visible { animate(mut w,a,phase,turn,at,scale,state,g.work,height) }
+    }
+}

@@ -1,0 +1,133 @@
+/// Room data is streamed one chapter at a time. Only the small shared library of
+/// meshes and the player's progress survive a swap.
+namespace shrunk
+
+fn Game.configure(mut g: Game, data: [f32]) {
+    if data.len() < 3 { return }
+    g.zone_count = clip(data[0], 1.0, 16.0).to_u32()
+    g.begin(clip(data[1], 0.0, 10.0).to_u32(), clip(data[2], 0.0, 16777215.0).to_u32())
+    g.recipes.truncate(0)
+    for i in 0..((data.len()-3) / LAYOUT_CONFIG_STRIDE) {
+        let at = 3 + i * LAYOUT_CONFIG_STRIDE
+        let r = RecipeData {
+            build: data[at] > 0.0
+            id: data[at+1].to_u32()
+            rank: data[at+2].to_u32()
+            effect: data[at+3].to_u32()
+            price: [0u32; 16]
+        }
+        for j in 0..16u64 { r.price[j] = clip(data[at+4+j], 0.0, 99.0).to_u32() }
+        if r.id < 16 { g.recipes.push(r) }
+    }
+}
+
+fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
+    if b.len() < LAYOUT_LEVEL_HEADER { return }
+    let total = b[0].to_u64()
+    let end = LAYOUT_LEVEL_HEADER + total * LAYOUT_NODE_STRIDE
+    if total > LAYOUT_OBJECT_SLOTS || b.len() < end { return }
+    let zone = b[1].to_u32()
+    if zone >= g.zone_count { return }
+    let restore = b[2] == 1.0
+    g.puzzle = b[3].to_u32()
+    g.radius = b[4]
+    g.home = xyz(b, 5)
+    g.sky = xyz(b, 8)
+    g.horizon = xyz(b, 11)
+    g.ground_color = xyz(b, 14)
+    g.sun = xyz(b, 17)
+    g.fog = b[20]
+    g.active = false
+    g.charge = 0.0
+    g.next_zone = NONE
+    g.p.zone = zone
+    g.p.visited |= bit(zone)
+    g.preview_on = false
+    g.scene.clear(mut w)
+    g.nodes.truncate(0)
+    g.nodes.reserve(total)
+    g.phys = bxr.phys.Physics.new()
+    let _ = g.phys.add(bxr.phys.Body { shape: .Plane, kind: .Static })
+    for j in 0..total {
+        let i = LAYOUT_LEVEL_HEADER + j * LAYOUT_NODE_STRIDE
+        let n = Node {
+            kind: b[i].to_u32(), sub: b[i+1].to_u32()
+            home: xyz(b,i+2), pos: xyz(b,i+2), half: xyz(b,i+5), goal: xyz(b,i+8)
+            amount: b[i+11], param: b[i+12], angle: b[i+13]
+            tag: b[i+14].to_u32(), flags: b[i+15].to_u32()
+        }
+        n.yaw = n.angle
+        if n.kind == KIND_LOOSE {
+            n.body = g.phys.add(bxr.phys.Body {
+                shape: .Sphere { radius: n.half.x }, pos: n.pos
+                mass: std.f32.max(0.2, n.amount), restitution: 0.14
+                angular_damping: 0.65, linear_damping: 0.38
+            })
+        }
+        if n.kind == KIND_SOLID && (n.flags & 2) == 0 {
+            let _ = g.phys.add(bxr.phys.Body {
+                shape: .Box { half: n.half }, pos: n.pos, kind: .Static
+            })
+        }
+        if n.kind == KIND_RESOURCE || n.kind == KIND_CACHE {
+            n.visible = g.p.crops[g.p.crop(n.tag)] <= g.p.timer
+        }
+        if n.kind == KIND_SECRET { n.visible = !has(g.p.secrets, zone) }
+        if n.kind == KIND_CORE { n.visible = !g.p.recovered() }
+        if n.kind == KIND_DOOR { n.visible = !g.p.solved() }
+        if n.kind == KIND_CONTROL { n.state = g.p.system(n.sub).to_f32() }
+        g.nodes.push(n)
+    }
+    g.scene.assemble(mut w, b[end..b.len()], false)
+    if !restore {
+        g.p.spawn = g.home
+        g.p.pos = g.home
+        g.p.yaw = b[21]
+        g.p.checkpoint = 0
+        if g.p.size > SIZE_INSECT { g.p.size = SIZE_ANT }
+        g.tell(MSG_CAME, zone)
+    }
+    if g.p.pos.x.abs() > g.radius || g.p.pos.z.abs() > g.radius || g.p.pos.y < -1.0 || g.p.pos.y > 65.0 {
+        g.p.pos = g.home
+    }
+    g.vel = math.Vec3.ZERO
+    g.grounded = true
+    g.held = NONE
+    g.target = NONE
+    g.focus = NONE
+    g.near = NONE
+    g.target_build = NONE
+    g.riding = NONE
+    g.riding_build = false
+    g.route = NONE
+    g.duration = 0.0
+    g.pinned = NONE
+    g.tether = 0.0
+    g.wet = 0.0
+    g.blink = 0.0
+    g.danger = 0.0
+    g.invuln = 2.0
+    g.work = if g.p.solved() { 1.0 } else { 0.0 }
+    g.strength = 0.0
+    g.change()
+}
+
+/// Numeric request protocol in addition to the usual bxr_frame. The game is
+/// stepped before the host computes this frame's world-space eye matrices.
+@export("shrunk_command")
+pub fn shrunk_command(h: u64, code: u32, data: [f32], mut report: [f32]) {
+    if report.len() < LAYOUT_WORDS { return }
+    let (lease, s) = open(h)
+    match code {
+        1 => s.game.configure(data)
+        2 => s.game.p.load(data)
+        3 => s.game.level(mut s.world, data)
+        4 => s.game.scene.assemble(mut s.world, data, true)
+        5 => { if data.len() >= 39 { s.game.step(data) } }
+        6 => s.game.cooperate(data)
+        7 => s.game.scene.project(mut s.world,data)
+        _ => {}
+    }
+    s.game.report(mut report)
+    close(move lease, move s)
+}

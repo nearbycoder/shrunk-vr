@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1410">
+  <meta name="description" content="Become six millimetres tall in Shrunk, an open-source miniature adventure. Craft, climb and make friends across one extraordinary home. Play in your browser or in WebXR.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Shrunk — A miniature XR adventure">
+  <meta property="og:description" content="An accident. A backyard the size of a world. Six missing machine parts and a long way home.">
+  <meta property="og:image" content="https://nearbycoder.github.io/shrunk-vr/art/meadow.webp">
+  <meta property="og:url" content="https://nearbycoder.github.io/shrunk-vr/">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Shrunk — A miniature XR adventure</title>
+  <link rel="icon" type="image/svg+xml" href="./brand/mark.svg">
+  <link rel="preload" href="./art/meadow.webp" as="image">
+  <link rel="preload" href="./fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./ui/shared.css">
+  <link rel="stylesheet" href="./ui/launch.css">
+  <link rel="stylesheet" href="./site/site.css">
+  <link rel="manifest" href="./manifest.webmanifest">
+</head>
+<body>
+  <a class="skip" href="#world">Skip to the world</a>
+  <header class="mast" id="mast">
+    <div class="mast-inner">
+      <a href="#overview" class="logo" aria-label="Shrunk home">
+        <img src="./brand/mark.svg" width="44" height="44" alt="">
+        <span>SHRUNK</span>
+      </a>
+      <nav id="nav" aria-label="Main navigation">
+        <a href="#overview" aria-current="true">Overview</a>
+        <a href="#world">Worlds</a>
+        <a href="#wildlife">Wildlife</a>
+        <a href="#workshop">Workshop</a>
+        <a href="#how">How to play</a>
+      </nav>
+      <div class="utilities">
+        <a class="github-link" href="https://github.com/nearbycoder/shrunk-vr" target="_blank" rel="noopener" aria-label="Open GitHub repository"><i data-icon="github" data-size="22"></i><span>GitHub</span><i data-icon="external" data-size="15"></i></a>
+        <button class="button primary compact play-top" data-launch><i data-icon="gamepad" data-size="21"></i>Play now</button>
+        <button id="mobile-menu" aria-label="Toggle navigation" aria-controls="nav" aria-expanded="false" class="round"><i data-icon="menu"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="overview" aria-labelledby="title">
+      <div class="scene-stack" id="scenes">
+        <img id="active-art" class="scene active" src="./art/meadow.webp" alt="A tiny explorer in a yellow jacket looks up at a red ladybug under sunlit blades of grass." fetchpriority="high" decoding="sync" width="1672" height="941">
+      </div>
+      <div class="hero-shade"></div>
+      <div class="pollen" aria-hidden="true"></div>
+      <div class="hero-inner shell">
+        <div class="bill">
+          <div class="eyebrow adventure"><span class="dash"></span>A miniature XR adventure</div>
+          <h1 id="title"><img src="./brand/wordmark.svg" width="734" height="184" alt="Shrunk" fetchpriority="high"></h1>
+          <p class="summary">You’re the size of an ant. Explore a giant world, craft clever tools, and find your way home.</p>
+          <div class="actions">
+            <button class="button primary" data-launch><i data-icon="gamepad" data-size="25"></i>Play now</button>
+            <button class="button glass" id="trailer"><i data-icon="play" data-size="18"></i>Watch trailer</button>
+          </div>
+          <ul class="devices" aria-label="Compatible platforms">
+            <li><i data-icon="meta" data-size="24"></i>Meta Quest</li>
+            <li><i data-icon="android" data-size="23"></i>Android XR</li>
+            <li><i data-icon="headset" data-size="22"></i>WebXR</li>
+          </ul>
+        </div>
+      </div>
+      <div class="hero-base shell">
+        <button id="ambient" aria-pressed="false" class="ambient" aria-label="Play ambience">
+          <span class="sound-glyph"><i data-icon="muted" data-size="18"></i></span>
+          <span class="sound-word">Sound off</span>
+        </button>
+        <a href="#world" class="scroll" aria-label="Scroll to explore"><i data-icon="down" data-size="18"></i></a>
+        <div class="locations" role="group" aria-label="Choose a location">
+          <div class="slide-data" aria-live="polite">
+            <span class="slide-meta"><b id="slide-no">01</b><span class="slide-line"></span>06</span>
+            <strong id="slide-title">The Backyard</strong>
+          </div>
+          <button class="round" data-slide="-1" aria-label="Previous location"><i data-icon="left"></i></button>
+          <button class="round" data-slide="1" aria-label="Next location"><i data-icon="right"></i></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="world" class="content-section paper">
+      <div class="shell">
+        <header class="section-title">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>The world</div>
+            <h2>One house.<br>Six frontiers.</h2>
+          </div>
+          <p>A backyard stream splits a forest of grass. A tap thunders like a waterfall. Somewhere in each room lies a missing piece of the machine that shrank you.</p>
+        </header>
+        <div class="world-board">
+          <div class="world-tabs" id="world-tabs" role="group" aria-label="Explore the house"></div>
+          <div class="world-picture">
+            <img loading="lazy" src="./art/meadow.webp" id="world-img" alt="">
+            <div class="image-bottom">
+              <div>
+                <span id="world-zone" class="eyebrow"></span>
+                <h3 id="world-title"></h3>
+                <p id="world-text"></p>
+              </div>
+              <button class="button glass compact" id="world-view"><i data-icon="box"></i>Explore in 3D</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section field" id="wildlife">
+      <div class="shell split">
+        <div class="field-copy">
+          <div class="eyebrow"><span class="dash"></span>Wildlife journal</div>
+          <h2>Meet the<br>neighbours.</h2>
+          <p>Share a seed, hitch a ride, or keep a safe distance. Study fourteen creatures, from the garden’s smallest courier to the family cat.</p>
+          <div class="selector" id="animal-tabs" role="group" aria-label="Select a creature"></div>
+          <button class="text-button" data-mode="5">Play insect safari<i data-icon="arrow"></i></button>
+        </div>
+        <figure class="field-specimen">
+          <div class="tick-ring"></div>
+          <div class="specimen" id="animal-preview" data-view="animal" tabindex="0" role="img" aria-label="Rotating 3D model. Drag to turn or use the arrow keys."></div>
+          <div class="model-line"><span class="small-label" id="animal-num"></span><span class="rotate-note"><i data-icon="rotate" data-size="15"></i>Drag to rotate</span></div>
+          <figcaption>
+            <div class="browse-row"><h3 id="animal-name"></h3><div class="pager"><button class="round" aria-label="Previous creature" data-creature="-1"><i data-icon="left"></i></button><button class="round" aria-label="Next creature" data-creature="1"><i data-icon="right"></i></button></div></div>
+            <p id="animal-info"></p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="workshop" class="content-section paper">
+      <div class="shell">
+        <header class="section-title">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Workshop</div>
+            <h2>Make do.<br>Make it fly.</h2>
+          </div>
+          <p>A paper clip becomes a grapple. A few pieces of scrap become a settlement. Try a recipe, test your sense of scale, or get a head start on a puzzle.</p>
+        </header>
+        <div class="workbench">
+          <div class="bench-front" id="work-front">
+            <div class="work-shadow"></div>
+            <div class="specimen" id="work-preview" data-view="work" tabindex="0" role="img" aria-label="Interactive equipment model. Drag to rotate."></div>
+            <span class="rotate-note"><i data-icon="rotate" data-size="16"></i>Drag to rotate</span>
+          </div>
+          <div class="lab">
+            <div class="lab-tabs" role="group" aria-label="Workshop demo">
+              <button data-bench="craft" aria-pressed="true">Crafting</button>
+              <button data-bench="size" aria-pressed="false">Scale dial</button>
+              <button data-bench="puzzle" aria-pressed="false">Puzzles</button>
+            </div>
+            <div id="lab-copy"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section instructions" id="how">
+      <div class="shell split">
+        <div>
+          <div class="eyebrow"><span class="dash"></span>How to play</div>
+          <h2>Step into<br>the small.</h2>
+          <p>Start in your browser. Your progress stays on this device. Choose Story for the full journey or pick one of eleven ways to play.</p>
+          <div class="actions">
+            <button class="button primary" data-launch><i data-icon="gamepad" data-size="24"></i>Play now</button>
+            <a class="button glass" href="https://github.com/nearbycoder/shrunk-vr" target="_blank" rel="noopener"><i data-icon="github"></i>Source code</a>
+          </div>
+        </div>
+        <div class="faqs" id="faqs"></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="shell">
+      <a class="logo" href="#overview" aria-label="Shrunk home"><img src="./brand/mark.svg" width="41" height="41" alt=""><span>SHRUNK</span></a>
+      <span>Built with <a href="https://github.com/nearbycoder/blood-xr" target="_blank" rel="noopener">Blood XR</a></span>
+      <a href="https://github.com/nearbycoder/shrunk-vr/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute<i data-icon="external" data-size="16"></i></a>
+      <a href="#overview">Back to top<i data-icon="up" data-size="16"></i></a>
+    </div>
+  </footer>
+
+  <dialog class="theatre" id="theatre">
+    <button class="round" aria-label="Close preview" id="close-theatre"><i data-icon="close"></i></button>
+    <div id="screen"></div>
+  </dialog>
+  <dialog class="launcher" id="launcher"></dialog>
+  <noscript>This adventure uses JavaScript for its controls and requires WebGL 2 to play.</noscript>
+  <script type="module" src="./site/site.js"></script>
+</body>
+</html>

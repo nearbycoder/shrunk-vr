@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.ogg binary
+*.mp3 binary
+*.mp4 binary
+*.woff2 binary
+*.wasm binary
+*.svg text
+*.blood text linguist-language=Blood
+vendor/** linguist-vendored
+game/keys.blood linguist-generated
+game/fields.blood linguist-generated
