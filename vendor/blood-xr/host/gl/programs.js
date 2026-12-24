@@ -76,6 +76,8 @@ export class Programs {
         gl.uniform1i(shadows, 2);
         gl.uniform1i(gl.getUniformLocation(program,'u_atlas'),3);
         gl.uniform1i(gl.getUniformLocation(program,'u_field'),4);
+        gl.uniform1i(gl.getUniformLocation(program,'u_reflections'),5);
+        gl.uniform1i(gl.getUniformLocation(program,'u_moving'),6);
       }
       entry.ready = program;
     } else if (!gl.isContextLost()) {

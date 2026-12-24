@@ -27,6 +27,7 @@ fn Game.turn(mut g: Game, id: u32, back: bool = false) {
     let next = (g.p.system(channel) + inc) % steps
     g.p.set_system(channel,next)
     g.nodes[id.to_u64()].state = next.to_f32()
+    g.nodes[id.to_u64()].time = 0.0
     g.tell(MSG_MOVE,channel,next)
     if g.puzzle == 3 && channel == 2 {
         // The spring actually fires the marble. With the points set wrongly
@@ -199,7 +200,42 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
     for i in 0..g.nodes.len() {
         let n = g.nodes[i]
         let time = g.p.timer + n.param
-        if n.kind == KIND_HAZARD || n.kind == KIND_LASER {
+        if n.kind == KIND_CONTROL {
+            let delta = n.state - n.stride
+            if n.amount > 2.0 {
+                if delta > n.amount*0.5 { delta -= n.amount }
+                if delta < -n.amount*0.5 { delta += n.amount }
+            }
+            if delta.abs() < 0.001 { n.stride = n.state; n.nod = 0.0 }
+            else {
+                // Damped rotary inertia. Always take the short path through zero.
+                let parts = std.num.max(1u32,std.f32.ceil(dt*90.0).to_u32())
+                let step = dt/parts.to_f32()
+                for _ in 0..parts {
+                    n.nod += (delta*526.0-35.0*n.nod)*step
+                    let change = n.nod*step
+                    delta -= change
+                    n.stride += change
+                }
+                if n.stride > n.amount { n.stride -= n.amount }
+                if n.stride < 0.0 && n.amount > 2.0 { n.stride += n.amount }
+            }
+            n.time += dt
+        } else if n.kind == KIND_FRIEND || n.kind == KIND_CHECKPOINT {
+            let d = g.p.pos.add(v(0.0,1.52*g.p.scale(),0.0)).sub(n.home)
+            let distance = flat(d).length()
+            let close = distance < 7.8 && !g.tabletop && g.p.size < SIZE_HUMAN
+            let facing = if close { std.f32.atan2(d.x,d.z) } else { n.angle }
+            let angle = facing-n.yaw
+            let delta = std.f32.atan2(std.f32.sin(angle),std.f32.cos(angle))
+            n.yaw += delta*clip(dt*3.88,0.0,1.0)
+            n.gaze = clip(delta,-0.62,0.62)+0.081*std.f32.sin(time*1.05)
+            let pitch = if close { clip(std.f32.atan2(0.55-d.y,distance),-0.673,0.44) } else { 0.0 }
+            n.nod += (pitch+0.051*std.f32.sin(time*2.33)-n.nod)*clip(dt*6.0,0.0,1.0)
+            if close { n.time += dt } else { n.time = 0.0 }
+            let salute = flag(close && n.time < 2.27)
+            n.state += (salute-n.state)*clip(dt*6.34,0.0,1.0)
+        } else if n.kind == KIND_HAZARD || n.kind == KIND_LASER {
             let t = 0.5 + 0.5*std.f32.sin(time*n.amount)
             n.pos = n.home.add(n.goal.sub(n.home).scale(t))
             n.time += dt

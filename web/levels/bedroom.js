@@ -8,7 +8,7 @@ import {button,lamp,pencil} from './construction.js';
 const storybook=[0xbd3940,0x215479,0xf1b041,0x34928b,0x79477c,0xea6741];
 function book(k,p,w,h,d,angle,c){
   k.group(p,qy(angle),1,()=>{
-    k.soft(zero,[w*.969,h*.854,d*.96],0xf3dda9,M.timber);
+    k.soft(zero,[w*.969,h*.854,d*.96],0xf3dda9,M.pages);
     for(const s of [-1,1]) k.soft([0,s*h*.445,0],[w,h*.121,d],c,M.lacquer);
     k.soft([0,0,d*.452],[w,h,d*.132],c,M.fabric);
     for(const x of [-.425,-.37,.37,.425])k.soft([w*x,0,d*.518],[h*.073,.93*h,.095],brass,M.metal);

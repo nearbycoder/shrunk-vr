@@ -14,6 +14,7 @@ struct Part {
     shape: u32
     coarse: bool = false
     shown: bool = true
+    occluder: bool = false
 }
 
 struct Scene {
@@ -32,7 +33,7 @@ struct Scene {
 fn Scene.new(mut w: bxr.World) -> Scene {
     let s = Scene {}
     for i in 0..=SHAPE_PETAL { s.meshes.push(w.mesh(mesh_for(i))) }
-    for i in 0..=SURFACE_GHOST { s.mats.push(w.material(material_for(i))) }
+    for i in 0..=SURFACE_SKIN { s.mats.push(w.material(material_for(i))) }
     s
 }
 
@@ -70,6 +71,7 @@ fn Scene.assemble(mut s: Scene, mut w: bxr.World, b: [f32], built: bool) {
         if mat == SURFACE_LABEL.to_u64() { w.set_param(e,b[i+15]) }
         let part = Part {
             e, at, q, size, shape: shape.to_u32()
+            occluder: casts(mat.to_u32(),size)
             parent: b[i+13].to_i32()
             motion: b[i+14].to_u32()
             rate: b[i+15]
@@ -165,6 +167,24 @@ fn animate(mut w: bxr.World, a: Part, time: f32, parent: math.Quat, base: math.V
             p = turn.mul_vec3(p.sub(hip)).add(hip)
             p.y += a.rate.abs()*std.f32.max(0.0,0.13*std.f32.cos(time)*sign)
         }
+        MOTION_WAVE => {
+            // One rigid arm and its rolled cuff, thumb and palm rotate together.
+            let pivot = v(0.284,0.121,0.0)
+            let angle = (1.73 + std.f32.sin(time*6.73)*0.26)*state
+            let turn = math.Quat.from_rotation_z(angle)
+            p = pivot.add(turn.mul_vec3(p.sub(pivot)))
+            q = turn.mul(q)
+        }
+        MOTION_WIND => {
+            let turn = math.Quat.from_rotation_y(std.f32.sin(time*1.42)*0.36)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_SECOND => {
+            let turn = math.Quat.from_rotation_z(-std.f32.floor(time)*TURN/60.0)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
         MOTION_BLINK => {
             let cycle = x - std.f32.floor(x)
             let aperture = clip((cycle-0.5).abs()*47.0,0.06,1.0)
@@ -213,6 +233,34 @@ fn animate(mut w: bxr.World, a: Part, time: f32, parent: math.Quat, base: math.V
             let turn = math.Quat.from_rotation_z(state*a.rate+a.phase)
             p = turn.mul_vec3(p)
             q = turn.mul(q)
+        }
+        MOTION_PLUNGER => {
+            p.z -= a.rate*std.f32.sin(PI*clip(time*4.2,0.0,1.0))
+        }
+        MOTION_SWITCH => {
+            let turn = math.Quat.from_rotation_z(a.phase+(state-0.5)*a.rate)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_PENDULUM => {
+            let turn = math.Quat.from_rotation_z(0.24*std.f32.sin(x))
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_JET => {
+            let raw = time*1.83+a.phase
+            let t = raw-std.f32.floor(raw)
+            let turn = math.Quat.from_rotation_y(state*a.rate-2.0*a.rate)
+            p.y += 1.48*t - 3.1*t*t
+            p.z -= 4.9*t
+            p = turn.mul_vec3(p)
+            q = turn.mul(math.Quat.from_rotation_x(0.296-1.09*t))
+        }
+        MOTION_FOAM => {
+            let t = x - std.f32.floor(x)
+            p.y += t*(1.0-t)*1.88
+            p.x += 0.247*t*std.f32.cos(a.phase*26.0)
+            p.z += 0.247*t*std.f32.sin(a.phase*26.0)
         }
         MOTION_DRIP | MOTION_RAIN => {
             let t = x - std.f32.floor(x)
@@ -311,10 +359,29 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
                 }
                 if n.state == 3.0 && a.at.y > 0.5 { visible = false }
             }
+            if n.kind == KIND_FRIEND || n.kind == KIND_CHECKPOINT {
+                let person = n.kind == KIND_FRIEND
+                let head = person && a.at.y > 0.26 && a.motion != MOTION_WAVE
+                if head {
+                    let pivot = v(0.0,0.31,0.0)
+                    let look = math.Quat.from_rotation_y(n.gaze).mul(math.Quat.from_rotation_x(n.nod))
+                    at = at.add(turn.mul_vec3(pivot.sub(look.mul_vec3(pivot))))
+                    turn = turn.mul(look)
+                }
+                if person && a.at.y > -0.33 { at.y += 0.009*std.f32.sin(time*2.475) }
+            }
             if n.kind == KIND_HAZARD || n.kind == KIND_LASER { phase = n.time }
-            if n.kind == KIND_CONTROL && g.p.solved() { phase = 0.0 }
             state = n.state
-            if n.kind == KIND_CONTROL && a.motion == MOTION_DRIP { height = n.goal.y }
+            if n.kind == KIND_CONTROL {
+                state = n.stride
+                if a.motion == MOTION_PLUNGER { phase = n.time }
+                if a.motion == MOTION_DRIP { height = n.goal.y }
+                if a.motion == MOTION_SIGNAL {
+                    let on = if a.rate > 0.0 { n.state == a.phase } else { g.p.solved() || n.state == n.param }
+                    let color = if on { 0x55ffc7u32 } else { 0x733123u32 }
+                    w.set_color(a.e,tint(color))
+                }
+            }
         } else if a.parent == -2 {
             visible = g.tether > 0.0
             g.scene.parts[i].show(mut w,visible)

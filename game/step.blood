@@ -164,6 +164,7 @@ fn Game.cooperate(mut g: Game, c: [f32]) {
                 if g.p.system(channel) == value { break }
                 g.p.set_system(channel,value)
                 g.nodes[i].state = value.to_f32()
+                g.nodes[i].time = 0.0
                 if g.puzzle == 3 && channel == 2 { g.launch_ball() }
                 g.change()
                 break

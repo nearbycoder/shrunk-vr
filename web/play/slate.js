@@ -1,4 +1,5 @@
 import * as A from '../bxr/abi.js';
+import { FAVOUR, favour } from '../ui/neighbours.js';
 import { Mode, Act, Gear, Item, Out as O, Layout as L, Species, ModeFlag as F } from '../schema.js';
 import { gear, structures, sizes, chapters, items, modes, species, endings, has, count } from '../content.js';
 import { task, context, statusText, recipe, toolAction, notice, signal, unlockText, infinite } from '../ui/guide.js';
@@ -8,7 +9,7 @@ import { clamp } from '../engine/view.js';
 
 const cream='#fff8e4',gold='#ffd367',fog='#becdc2',green='#12251d',tile='#20392e',dim='#849b8d',red='#e73e2e';
 const font='Manrope,sans-serif',condensed='"Barlow Condensed",sans-serif',mono='"IBM Plex Mono",monospace';
-const groupNames={home:'Field pack',gear:'Craft',build:'Build',items:'Supplies',scale:'Scale dial',map:'Map',journal:'Journal',settings:'Comfort',help:'Controls',wildlife:'Wildlife',ending:'A choice',result:'Journey'};
+const groupNames={contact:'Neighbours',home:'Field pack',gear:'Craft',build:'Build',items:'Supplies',scale:'Scale dial',map:'Map',journal:'Journal',settings:'Comfort',help:'Controls',wildlife:'Wildlife',ending:'A choice',result:'Journey'};
 const nav=[
   ['gear','hammer'],['build','tent'],['items','pack'],['scale','ruler'],['map','map'],
   ['journal','book'],['wildlife','bug'],['settings','gear'],['help','info']
@@ -66,8 +67,12 @@ class Ink {
   }
   art(type,id,x,y,d){
     const img=this.images[type];if(!img?.naturalWidth)return;
-    const cell=img.naturalWidth/4;
-    this.ctx.drawImage(img,id%4*cell,Math.floor(id/4)*cell,cell,cell,x-d/2,y-d/2,d,d);
+    const photo=type==='portraits',n=photo?3:4,cell=img.naturalWidth/n,c=this.ctx,trim=photo?5:0;
+    if(photo){
+      c.save();c.beginPath();c.arc(x,y,d/2,0,Math.PI*2);c.clip();
+    }
+    c.drawImage(img,id%n*cell+trim,Math.floor(id/n)*cell+trim,cell-2*trim,cell-2*trim,x-d/2,y-d/2,d,d);
+    if(photo){c.restore();c.strokeStyle='#ffde967a';c.lineWidth=3;c.stroke()}
   }
   area(key,x,y,w,h){
     if(key)this.targets.push({key,x,y,w,h});
@@ -94,7 +99,7 @@ export class Slate {
     this.strip=new Ink(1160,194);
     this.page='';this.selection={gear:0,build:0,items:Item.seed,scale:1,wildlife:0,settings:0};
     this.cache='';this.images={};
-    for(const name of ['item','gear','animal','build']){
+    for(const name of ['item','gear','animal','build','portraits']){
       const img=this.images[name]=new Image();
       img.onload=()=>this.dirty=true;
       img.src='../art/'+name+'.webp';
@@ -128,7 +133,9 @@ export class Slate {
     if(this.cache===key&&!this.dirty&&!xr.renderer.overlayWanted)return;
     this.cache=key;this.dirty=false;v.hover=hover;v.start();
     if(!this.big){
-      v.prose(headline,30,38,723,2,26,cream);
+      const radio=headline===g.hud.radio;
+      if(radio)v.art('portraits',g.hud.face,64,56,77);
+      v.prose(headline,radio?119:30,38,radio?634:723,2,radio?24:26,cream);
       v.text(info||sim.room.place,31,116,31,gold,800,font,'left',720);
       v.icon('heart',40,163,21,'#ff6b59');v.text(Math.ceil(b[O.hp]),62,163,22);
       v.icon('seed',138,163,22);v.text(Math.ceil(b[O.food]),158,163,22);
@@ -196,11 +203,28 @@ export class Slate {
       v.choice('camp',48,765,566,90,'Return to camp','radio');
       v.choice('track',635,765,575,90,'Track objective','compass');return;
     }
+    if(page==='contact'){
+      const f=favour(sim);if(!f)return;
+      v.art('portraits',r.id,250,389,366);
+      v.text(r.friend,250,629,71,cream,700,condensed,'center',395);
+      v.text(f.trade,250,699,28,gold,700,font,'center',390);
+      v.prose('“'+(this.hint?f.memory:f.body)+'”',483,206,775,5,32,cream);
+      if(f.done)v.icon('check',536,490,65);
+      else v.art('item',f.item,536,490,110);
+      v.text(f.done?'Favour complete':r.favor,610,476,31,gold,800,font,'left',606);
+      v.text(f.done?'Thank you, Sol.':(f.free?'Unlimited':f.qty+' / '+f.need)+' in your pack',610,523,25,fog);
+      v.text(f.keepsake,485,613,32,gold,800);
+      v.prose(f.perk,485,667,765,2,26,cream);
+      v.choice('hint',57,776,533,88,this.hint?'Back to the request':'Tell me about this place','book');
+      v.choice(f.done?'close':f.ready?'give/'+f.id:'pin/'+FAVOUR,612,776,626,88,f.action,f.done?'arrow':f.ready?'heart':'target',true);return;
+    }
     if(page==='journal'){
       v.text(task(sim,g.hud.pinned),49,190,40,gold,700,condensed);
       v.prose(this.hint?r.hint:signal(sim),49,263,1195,5,33,cream);
       v.prose(has(b[O.secrets],r.id)?r.secret:r.intro,49,484,1196,4);
-      v.text(r.friend+'   /   '+(has(b[O.errands],r.id)?'Favour complete':r.favor),49,666,27,gold,700,font,'left',1170);
+      v.art('portraits',r.id,95,666,86);
+      v.text(r.friend+'   /   '+(has(b[O.errands],r.id)?'Favour complete':r.favor),166,666,27,gold,700,font,'left',750);
+      v.choice('pin/'+FAVOUR,940,628,290,74,'Track','target');
       v.choice('hint',49,747,519,94,this.hint?'Read message':'Puzzle hint','puzzle',true);
       v.choice('recall',594,747,565,94,'Recall the marble','rotate');return;
     }
@@ -324,6 +348,7 @@ export class Slate {
       g.settings();xr.configure();
       return;
     }
+    if(cmd==='give'){g.act(Act.help,arg);this.hint=false;return}
     if(cmd==='make'&&page==='gear'){
       if(!recipe(g.b,gear[id]).ready)return;
       g.act(Act.craft,id);this.inform(notice(g.sim));return;
@@ -343,6 +368,7 @@ export class Slate {
       case 'probe':g.act(Act.probe,id);return;
       case 'end':g.act(Act.end,arg);return;
       case 'visit':g.act(Act.travel,arg);return;
+      case 'pin':g.act(Act.pin,arg);return;
       case 'track':g.act(Act.pin,-1);return;
       case 'camp':g.cancel();g.act(Act.reset);return;
       case 'recycle':g.act(Act.recycle);return;

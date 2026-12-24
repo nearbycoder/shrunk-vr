@@ -7,20 +7,22 @@ import {pencil,button,bottleCap,lamp} from './construction.js';
 const greens=[0x558427,0x719c27,0x366e23,0x628621,0x90ad31,0x346e33,0x286137];
 function tuft(k,x,z,size,short=false){
   const r=k.rng;
+  const reserved=Math.hypot(x-9.54,z+10.1)<3.41||Math.hypot(x-16.99,z+17)<4.4;
   for(let j=0;j<(short?5:8);j++){
     const h=size*r(.47,1.16),w=h*r(.071,.18);
-    k.part(S.blade,M.grass,choose(r,greens),[x+r(-.53,.53),-.08,z+r(-.53,.53)],[w,h,h*r(.42,1.2)],rot(r(-.27,.36),r(0,tau),r(-.38,.38)),A.still,0,0,short?16:0);
+    const c=choose(r,greens),pos=[x+r(-.53,.53),-.08,z+r(-.53,.53)],depth=h*r(.42,1.2),q=rot(r(-.27,.36),r(0,tau),r(-.38,.38));
+    if(!reserved)k.part(S.blade,M.grass,c,pos,[w,h,depth],q,A.still,0,0,short?16:0);
   }
 }
 function dew(k,pos,size){
-  k.globe(pos,[size,size*.91,size],0x7ee7f0,M.glass);
+  k.globe(pos,[size,size*.926,size],0x88edff,M.dew);
   k.ball(add(pos,mul([-.219,.309,.286],size)),size*.113,0xe9ffff,M.glow);
 }
 function blossom(k,x,z,h,c=0xfff9dc,a=0){
   const p=[x,h,z];
   k.line([x,0,z],p,h*.036,0x679630,M.grass,S.rod);
   for(const s of [-1,1]){
-    k.part(S.leaf,M.leaf,0x699423,[x,h*(.27+s*.09),z],[h*.28,h*.59,h*.42],rot(.46,s*.9,s*1.11));
+    k.part(S.leaf,M.foliage,0x699423,[x,h*(.27+s*.09),z],[h*.28,h*.59,h*.42],rot(.46,s*.9,s*1.11));
   }
   const f=h*.24;
   k.group(p,rot(1.02,a,-.47),f,()=>{
@@ -44,7 +46,7 @@ function mushrooms(k,x,z,h){
     const p=[x+dx*h*.77,0,z+dz*h*.79];
     k.group(p,identity,h*s,()=>{
       k.ball([0,.42,0],[.31,.97,.31],0xffdfb1);
-      k.part(S.dome,M.lacquer,0xd6451d,[0,.788,0],[1.27,.85,1.27]);
+      k.part(S.dome,M.wax,0xe13e18,[0,.788,0],[1.27,.85,1.27]);
       k.rod([0,.779,0],1.21,.05,0xfbbf8d);
       for(let i=0;i<8;i++){
         const r=i%2?.34:.489;
@@ -137,6 +139,7 @@ export function create(room,seed,mode){
   const moss=patchRng();
   for(let i=0;i<390;i++){
     const x=(i%2?1:-1)*(2.48+moss()**2*12),z=(i%3?1:-1)*(4.88+moss()*19),size=.33+moss()*1.32;
+    if(Math.hypot(x-9.71,z+10.67)<1.22)continue;
     k.part(S.pebble,M.dirt,greens[i%greens.length],[x,-.14,z],[size*1.37,size*.66,size],qy(moss()*pi),A.still,0,0,19);
     if(i%2)for(let j=0;j<4;j++)k.part(S.blade,M.grass,greens[(i+j)%greens.length],[x+.15*j,-.016,z],[.13,size*.83,.34],rot(moss(),moss()*6,moss()*1.34-.66),A.still,0,0,14);
   }
@@ -162,10 +165,10 @@ export function create(room,seed,mode){
   for(const [x,z,h] of [[-6.71,12.74,3.98],[6.39,-16,3.2],[11,9.56,3.1],[-19,-21,5.13],[4.7,23,2.65]])mushrooms(k,x,z,h);
   for(let i=0;i<10;i++){
     const x=i%2?-1:1;
-    k.part(S.leaf,M.leaf,choose(r,greens),[x*r(4,8),.05,r(10,16)],[r(1,3),r(2.1,4.6),2.13],rot(.54,x*r(0,3),-x*r(.7,1.12)));
+    k.part(S.leaf,M.foliage,choose(r,greens),[x*r(4,8),.05,r(10,16)],[r(1,3),r(2.1,4.6),2.13],rot(.54,x*r(0,3),-x*r(.7,1.12)));
   }
   // A broad leaf at the edge of the starting path catches the morning dew.
-  k.part(S.leaf,M.leaf,0x87b832,[-5.02,.14,15],[2.5,3.74,2.41],rot(.08,.01,-1.21));
+  k.part(S.leaf,M.foliage,0x87b832,[-5.02,.14,15],[2.5,3.74,2.41],rot(.08,.01,-1.21));
   dew(k,[-2.69,1.431,15.116],1.03);
   dew(k,[-1.86,1.531,14.91],.474);
   dew(k,[-3.64,.891,15.16],.311);

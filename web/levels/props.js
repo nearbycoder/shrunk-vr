@@ -1,3 +1,5 @@
+import { checkpoint } from './people.js';
+export { resident, checkpoint } from './people.js';
 import { traveller } from './traveller.js';
 import {S,M,A,K,qx,qy,qz,rot,add,mul,pi,tau,ink,brass,steel,red,light,ivory,leaf,identity,zero,choose,shade} from './kit.js';
 import {pencil,button,bottleCap,lamp} from './construction.js';
@@ -84,20 +86,6 @@ export function pickup(k,what,x,z,y=0,amount=2){
 export function supplies(k,positions){
   for(const [name,x,z,y,num] of positions)pickup(k,name,x,z,y,num);
 }
-export function checkpoint(k,x,z,y=0){
-  const node=k.node(K.checkpoint,0,[x,y+.87,z],{name:'Camp radio',goal:[x,y,z+1.48]});
-  k.bind(node,()=>{
-    k.soft([0,-.33,0],[1.51,1.09,.83],red,M.lacquer);
-    k.soft([0,-.29,.481],[1.31,.86,.19],0x342f2b,M.rubber);
-    for(let i=0;i<5;i++) k.soft([-.23,-.57+i*.122,.59],[.65,.049,.048],brass,M.metal);
-    k.rod([.372,-.426,.614],.358,.163,ivory,M.lacquer,qx(pi/2));
-    k.soft([.372,-.082,.621],[.351,.17,.052],light,M.glow);
-    k.decal([.31,.051,.59],.41,.179,46);
-    k.line([-.46,.185,0],[-.84,1.32,0],.058,steel,M.metal);
-    k.ball([-.84,1.32,0],.15,red,M.glow);
-    k.halo([-.84,1.32,0],.56,0xfa5535);
-  });
-}
 export function core(k,x,z,y=0){
   const n=k.node(K.core,k.room.id,[x,y+1.27,z],{name:k.room.core,half:[.87,.81,.87]});
   bottleCap(k,[x,y,z],1.29,0x27323a);
@@ -140,42 +128,7 @@ export function anchor(k,p,goal){
     k.soft([0,1.37,0],[.85,.43,.77],red,M.lacquer);
   });
 }
-export function control(k,p,id,count,correct,name,type='dial'){
-  const n=k.node(K.control,id,p,{name,amount:count,param:correct,half:[.724,.66,.72]});
-  k.bind(n,()=>{
-    const push=type==='button';
-    k.soft([0,-.17,-.17],[1.67,1.51,.846],0x26353b,M.metal);
-    k.soft([0,-.28,0],[1.51,1.03,.644],0xc23425,M.lacquer);
-    k.bezel([0,0,.36],1.305,.257,0x2b353b,M.rubber,qx(pi/2));
-    k.ring([0,0,.514],1.35,brass,M.metal,qx(pi/2),true);
-    k.bezel([0,0,.63],.92,.27,red,M.lacquer,qx(pi/2));
-    if(push){
-      k.ball([0,0,.714],[.85,.85,.334],0xff4227,M.lacquer);
-      k.ring([0,0,.72],1.143,0xffbe53,M.glow,qx(pi/2),true);
-    }else{
-      for(let j=0;j<count;j++){
-        const a=tau*j/count;
-        const c=j===correct?0xffd027:0x8d9792;
-        k.part(S.box,j===correct?M.glow:M.metal,c,[Math.sin(a)*.545,Math.cos(a)*.545,.588],[.094,.193,.108],qz(-a));
-      }
-      k.part(S.round,M.glow,0xfff3c7,[0,.196,.792],[.088,.428,.069],identity,A.twist,-tau/count);
-      if(type==='valve'){
-        k.ring([0,0,.8],1.21,red,M.lacquer,qx(pi/2));
-        for(let j=0;j<3;j++)k.part(S.box,M.lacquer,0xcc251b,[0,0,.768],[.14,1.19,.144],qz(j*pi/3),A.twist,-tau/count);
-        k.part(S.sphere,M.glow,0xffdb75,[0,.52,.883],.15,identity,A.twist,-tau/count);
-      }
-    }
-    const stamp=[[0],[1,2,3],[4],[5,7,6],[8,9,10],[11,13,12]][k.puzzle]?.[id];
-    if(stamp!==undefined){
-      k.soft([0,-.823,.402],[.979,.309,.082],brass,M.metal);
-      k.decal([0,-.823,.452],.914,.263,30+stamp);
-    }
-    k.rod([0,-.94,0],.68,.758,steel,M.metal);
-    k.ring([0,-1.219,0],1.17,ink,M.rubber);
-    for(const s of [-1,1])k.pebble([s*.688,-.73,.33],.126,steel,M.metal);
-  });
-  return n;
-}
+export { control } from './instruments.js';
 export function cache(k,x,z,y=0){
   const n=k.node(K.cache,Item.cap,[x,y+.42,z],{name:'Lost tin',amount:2});
   k.bind(n,()=>{
@@ -201,24 +154,6 @@ export function tunnel(k,from,to,limit=1.01){
     k.ring(p,2.22,0x866044,M.timber,qx(pi/2));
     for(let i=0;i<4;i++)k.pebble(add(p,[-.51+.34*i,-.26,.24]),.107,light,M.glow);
   }
-}
-export function resident(k,x,z,what,count,y=0){
-  const p=[x,y,z],n=k.node(K.friend,Item[what],add(p,[0,.77,0]),{name:k.room.friend,amount:count,half:[.55,.76,.55]});
-  k.bind(n,()=>{
-    for(const s of [-1,1]){
-      k.line([s*.18,-.73,0],[s*.15,-.18,0],.104,ink);
-      k.ball([s*.18,-.709,.08],[.26,.18,.39],0x664431,M.lacquer);
-      k.line([s*.242,.02,0],[s*.475,-.281,.14],.138,brass);
-      k.ball([s*.475,-.281,.14],.19,ivory);
-    }
-    k.ball([0,-.122,0],[.64,.81,.62],0x208789,M.fabric);
-    k.ball([0,.389,.01],[.775,.785,.775],0xffc085,M.clay);
-    for(const s of [-1,1]){k.ball([s*.137,.41,.37],.112,ink,M.lacquer);k.pebble([s*.122,.434,.415],.037,ivory,M.glow)}
-    k.ring([0,.104,0],.698,red,M.fabric);
-    k.part(S.cap,M.lacquer,0xffb31e,[0,.52,0],[.855,.661,.91]);
-    k.rod([0,.54,.054],.97,.082,brass,M.metal);
-    k.ball([0,.896,0],.134,light,M.glow);
-  });
 }
 export function common(k,options={}){
   const z=k.room.id;

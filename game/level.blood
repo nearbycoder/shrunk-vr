@@ -75,7 +75,7 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
         if n.kind == KIND_SECRET { n.visible = !has(g.p.secrets, zone) }
         if n.kind == KIND_CORE { n.visible = !g.p.recovered() }
         if n.kind == KIND_DOOR { n.visible = !g.p.solved() }
-        if n.kind == KIND_CONTROL { n.state = g.p.system(n.sub).to_f32() }
+        if n.kind == KIND_CONTROL { n.state = g.p.system(n.sub).to_f32(); n.stride = n.state; n.time = 1.0 }
         g.nodes.push(n)
     }
     g.scene.assemble(mut w, b[end..b.len()], false)

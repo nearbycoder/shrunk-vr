@@ -7,7 +7,7 @@ import {button,lamp,pencil} from './construction.js';
 
 const couch=0x187476;
 function cushion(k,p,size,c,solid=true){
-  k.part(S.cushion,M.fabric,c,p,size);
+  k.part(S.cushion,M.knit,c,p,size);
   const [x,y,z]=p,[w,h,d]=size;
   if(solid)k.wall(p,[w*.976,h,d*.974]);
   for(const s of [-1,1]){
@@ -87,10 +87,10 @@ export function create(room,seed,mode){
   for(const side of [-1,1]){
     cushion(k,[side*19,7,-12],[5.01,7.3,24],couch);
     cushion(k,[side*11,12.64,-23],[22.1,16.1,5.28],0x1c676c);
-    k.part(S.cushion,M.fabric,side>0?0xe79f2f:0xca473f,[side*11,9.52,-13.7],[9.4,10,3],rot(.18,side*-.47,side*.22));
+    k.part(S.cushion,M.knit,side>0?0xe79f2f:0xca473f,[side*11,9.52,-13.7],[9.4,10,3],rot(.18,side*-.47,side*.22));
     k.wall([side*11,9.51,-13.71],[7.8,9,2.71]);
   }
-  carpet(k);lever(k);remote(k,-11.16,11.66);
+  carpet(k);lever(k);remote(k,-14.32,11.66);
   // Power cord across the rug. The plug doubles as a second climb.
   cable(k,[[22,6,-21],[20,5.61,-5],[16,6.35,1],[11,2.76,5],[9,.39,11],[12,.36,17],[18,.456,20],[29,.316,18]],ink,.82);
   k.node(K.ladder,0,[9,.51,11],{name:'Braided cable',param:1,goal:[10.15,5.1,-4.39]});

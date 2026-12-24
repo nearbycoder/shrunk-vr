@@ -9,6 +9,21 @@ uniform mediump sampler2D u_noise;
 uniform highp sampler2DShadow u_garden;
 uniform mediump sampler2DArray u_atlas;
 uniform mediump sampler3D u_field;
+uniform mediump samplerCube u_reflections;
+uniform highp sampler2DShadow u_moving;
+
+// The probe is local to this room. Decompress only its highlights, with
+// the sun and colour temperature of the current hour.
+vec3 reflectedRoom(vec3 dir,float blur) {
+  // Cube gradients change quickly at the silhouettes of a thin chrome
+  // spindle or an eye. Account for this to avoid sparkle in stereo.
+  vec3 delta=fwidth(dir);
+  float mip=max(blur,log2(max(1.,length(delta)*44.)));
+  vec3 lit=textureLod(u_reflections,dir,mip).rgb;
+  vec3 linear=lit*lit;
+  float power=clamp(dot(e_sun_color.rgb,vec3(.081,.143,.061)),.156,1.2);
+  return linear*(.19+.95*power)/max(vec3(.39),1.-.831*linear);
+}
 
 highp float gardenShade(highp vec3 p, vec3 n) {
   highp vec3 x = p + n * .046;
@@ -16,8 +31,13 @@ highp float gardenShade(highp vec3 p, vec3 n) {
   if (max(abs(uv.x-.5),abs(uv.y-.5))>.497) return 1.;
   highp float z = .875 - (x.y+.041)/64.;
   highp vec2 o = vec2(.000853,.00039);
-  return .25 * (texture(u_garden,vec3(uv+o,z)) + texture(u_garden,vec3(uv-o,z)) +
+  float direct=.25 * (texture(u_garden,vec3(uv+o,z)) + texture(u_garden,vec3(uv-o,z)) +
     texture(u_garden,vec3(uv+vec2(-o.y,o.x),z)) + texture(u_garden,vec3(uv+vec2(o.y,-o.x),z)));
+  highp vec3 m=vec3(uv,z-.00146);
+  highp vec2 penumbra=vec2(.00112,.00081);
+  float moving=(texture(u_moving,m+vec3(penumbra,0.))+texture(u_moving,m-vec3(penumbra,0.))+
+    texture(u_moving,m+vec3(penumbra.y,-penumbra.x,0.))+texture(u_moving,m+vec3(-penumbra.y,penumbra.x,0.)))*.25;
+  return min(direct,.17+.83*moving);
 }
 // Differential surface gradient. The microdetail fades naturally with the mip
 // choice and at oblique angles, including changes in the XR render scale.
@@ -31,6 +51,7 @@ vec3 grainRelief(vec3 n, highp float height){
 vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
   highp vec3 p = miniature;
   int id = int(m_params.x - 199.5);
+  if(id==31)id=5;
   highp float t = e_lamp_color.a;
   float sun = gardenShade(p,n);
   float facing = clamp(dot(v,n),0.,1.);
@@ -126,7 +147,12 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
     vec2 wave = (a.ba+b.ab-1.);
     n=normalize(n+vec3(wave.x,0.,wave.y)*(id==4?.43:.046));
     base += vec3(.05,.24,.35)*pow(max(a.g+b.g-.65,0.),3.);
-    if(id==4)base+=vec3(.41,.9,1.)*smoothstep(.49,.58,abs(wave.r)+abs(wave.g));
+    if(id==4) {
+      vec2 swell=vec2(sin(3.22*uv.x+1.54*t+uv.y),cos(2.29*uv.y+uv.x*.59+t))*.054;
+      n=normalize(n+vec3(swell.x,.0,swell.y));
+      float foam=smoothstep(.519,.66,abs(wave.r)+abs(wave.g));
+      base+=vec3(.26,.84,1.06)*foam;
+    }
     alpha = mix(alpha,1.,edge*edge);
   } else if(id==8) {
     vec4 dust=texture(u_noise,p.xz*.148);
@@ -167,6 +193,72 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
       }
       n=grainRelief(n,silk.g*.045);
     }
+  } else if(id==30) {
+    // Speckled paint with a worn edge on the cast iron controls.
+    vec4 fleck=texture(u_noise,plane*1.68);
+    float wear=smoothstep(.78,.934,fleck.g+fleck.r*.181);
+    base=mix(base*(.9+fleck.g*.21),vec3(.514,.302,.146),wear*.59);
+    n=grainRelief(n,(fleck.g-wear)*.0026);
+  } else if(id==32 || id==33) {
+    // Carded felt and the deeper ribs on a corduroy cushion.
+    vec4 nap=texture(u_noise,plane*.59);
+    vec3 wool=texture(u_atlas,vec3(plane*.357+vec2(.328,.194)+nap.ab*.04,2.)).rgb;
+    float tone=dot(wool,vec3(.32,.52,.16));
+    float wale=.5+.5*cos(plane.x*31.4+nap.g*.36);
+    float stitch=id==33?pow(wale,1.7):nap.r;
+    base*=(.39+.98*tone)*(.674+.41*stitch);
+    n=grainRelief(n,tone*.022+stitch*.025);
+    base+=.018*edge*edge;
+  } else if(id==34){
+    highp float stack=v_piece.y*29.6;
+    float layer=.5+.5*cos(stack*6.28318+sin(plane.x*.93)*.094);
+    float pages=mix(layer,.5,smoothstep(.22,.83,fwidth(stack)));
+    vec4 speck=texture(u_noise,plane*vec2(.11,4.86));
+    float sheet=1.-smoothstep(.59,.851,axial.y);
+    base*=(.953+.065*speck.r)*mix(1.,.55+.396*pages+.349*speck.g,sheet);
+    n=grainRelief(n,(pages*.0026+speck.g*.0053)*sheet);
+  } else if(id==35){
+    float w=abs(v_uv.x-.5);
+    float vein=v_uv.y-w*.427-.371*w*w;
+    vec4 spots=texture(u_noise,v_uv*1.13);
+    float branch=pow(.5+.5*cos(vein*61.+spots.g*.59),21.);
+    float lung=1.-smoothstep(.003,.011,w)+.57*branch;
+    base*=.68+.471*spots.g+.167*v_uv.y;
+    base+=vec3(.17,.19,.041)*lung;
+    n=grainRelief(n,.006*spots.g+.021*lung);
+    leaf=.112+.413*back;
+  } else if(id==36){
+    vec4 wax=texture(u_noise,v_uv*vec2(2.45,1.78));
+    base*=.71+.318*wax.g+.26*motif.y;
+    base+=vec3(.057,.031,.006)*pow(edge,3.);
+    n=grainRelief(n,wax.g*.011);
+    leaf=.073;
+  } else if(id==38) {
+    float a=motif.z*1.66+motif.x*3.86+motif.y*1.49;
+    float swirl=.5+.5*sin(5.2*a+motif.y*3.+sin(2.24*a));
+    base=mix(base,vec3(.946,.59,.158),.65*pow(swirl,3.));
+  } else if(id==39){
+    vec4 bits=texture(u_noise,plane*1.21);
+    vec3 cork=texture(u_atlas,vec3(plane*.245+bits.ab*.062,0.)).rgb;
+    float crumb=(cork.g+bits.g)*.5;
+    base*=.387+1.329*crumb;
+    n=grainRelief(n,crumb*.084);
+  } else if(id==41) {
+    vec3 cloth=texture(u_atlas,vec3(plane*1.42+vec2(.74,.548),2.)).rgb;
+    float fibre=dot(cloth,vec3(.34,.57,.09));
+    base*=.686+.571*fibre;
+    n=grainRelief(n,fibre*.0031);
+  } else if(id==40 && motif.z>0.){
+    // A painted smile and warm cheeks wrap around the little wooden faces.
+    // Keep the line antialiased when the player looks up from a tiny scale.
+    vec2 xy=motif.xy;
+    float cheek=1.-smoothstep(.011,.291,length(vec2(abs(xy.x)-.478,xy.y+.247)));
+    float mouth=abs(xy.y+.453-1.21*xy.x*xy.x-.036*xy.x);
+    float aa=min(.083,fwidth(mouth))+.006;
+    float line=(1.-smoothstep(.019,.019+aa,mouth))*(1.-smoothstep(.268,.29+aa,abs(xy.x)));
+    float flush=.11*(1.-smoothstep(.023,.105,mouth))*(1.-smoothstep(.197,.313,abs(xy.x)));
+    base=mix(base,base*vec3(1.07,.511,.533)+vec3(.105,.013,.018),.78*cheek+flush);
+    base=mix(base,vec3(.084,.016,.012),line);
   } else if(id==2 || id==1 || id==17) {
     vec4 brushed=texture(u_noise,plane*vec2(.5,3.6));
     float bead=brushed.g-.5;
@@ -178,15 +270,37 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
   color *= mix(vec3(.323,.418,.562),vec3(1.),sun)*ao;
   color += base * leaf * vec3(1.33,1.431,.4) * (sun*.58+.4) * e_sun_color.rgb*.47;
   color += (.01+.132*back)*edge*edge*edge*e_sun_color.rgb*(.27+.73*sun);
-  if(id==18 || id==9 || id==27){
+  if(id==18 || id==9 || id==27 || id==32 || id==33){
     color+=sqrt(base)*(.29*pow(edge,2.)+.091*back)*(.19+.71*sun)*e_sun_color.rgb;
   }
-  if (id==4 || id==5 || id==1 || id==2 || id==16 || id==21 || id==22 || id==23 || id==24) {
+  if (id==4 || id==5 || id==1 || id==2 || id==16 || id==21 || id==22 || id==23 || id==24 || id==30 || id==36 || id==37 || id==38) {
     vec3 ref=reflect(-v,n);
     float shine=max(0.,dot(ref,e_sun.xyz));
     float windowLight=pow(max(0.,dot(ref,vec3(-.621,.67,.41))),35.);
     float wide=pow(max(0.,dot(ref,vec3(.41,.74,.532))),14.);
     vec3 mirror=sky(ref.y,.1);
+    if(textureSize(u_reflections,0).x>1){
+      float blur=id==36?3.45:id==30?2.81:id==2?2.25:id==16?3.1:id==1?2.68:id==4?.58:id==22?1.72:.24;
+      vec3 image=reflectedRoom(ref,blur);
+      float fresnel=pow(edge,3.);
+      if(id==5){
+        // As a ray leaves the back of a round bead, the surface normal is
+        // tilted a second time. The garden appears inverted inside the drop.
+        vec3 through=refract(-v,n,.75);
+        vec3 farNormal=normalize(n-2.*dot(through,n)*through);
+        vec3 outRay=refract(through,-farNormal,1.332);
+        vec3 lens=reflectedRoom(outRay,.19);
+        color=mix(color,lens*vec3(.82,1.035,1.129),.764-.45*fresnel);
+        color+=image*(.064+.72*fresnel);
+        color+=pow(max(0.,dot(-n,e_sun.xyz)),8.)*vec3(.27,.51,.63);
+      }else if(id==4){
+        color=mix(color,image*vec3(.87,1.03,1.16),.089+.619*fresnel);
+      }else{
+        float opacity=id==37?.86:id==38?.426:id==36?.016:id==2?.218:id==22?.061:id==16?.064:.036;
+        color+=image*(opacity*(.69+edge*edge));
+      }
+      mirror=mix(mirror,image,id==22?.212:.51);
+    }
     float film=(id==5||id==4||id==21||id==22)?1.:id==2?.54:.26;
     color+=mirror*film*(.011+.285*edge*edge);
     color+=(vec3(1.,.865,.588)*pow(shine,96.)*3.6*sun+
@@ -200,7 +314,7 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
     }
     if(id==5){
       color+=vec3(.56,.69,.8)*pow(edge,3.)+vec3(.014,.07,.054)*max(0.,-n.y);
-      alpha=clamp(.23+.57*edge*edge+.83*windowLight+wide*.55+shine*shine*.23,.12,.93);
+      alpha=clamp(.411+.461*edge*edge+.83*windowLight+wide*.55+shine*shine*.23,.19,.95);
     }
   }
   highp vec3 l=e_lamp.xyz-p;
@@ -208,6 +322,12 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
   color+=base*e_lamp_color.rgb*strength*strength*(.2+.8*max(0.,dot(n,normalize(l))));
   color+=room.rgb*(.092+base*1.51)*(.47+ao*.59);
   vec3 cool=mix(vec3(.765,.853,.989),vec3(1.),sun);
+  if(id==40 || id==42){
+    // Broad bounce off the ground under hat brims, even in the tunnels.
+    float key=.56+.44*max(0.,dot(n,vec3(.599,.604,.526)));
+    color+=base*vec3(.433,.373,.326)*key*(.69+facing*.31);
+    color+=sqrt(base)*vec3(.041,.026,.017)*facing;
+  }
   if(id==4) color=color*vec3(.42,.68,.77)+vec3(.005,.041,.066);
   if(id==8) color*=vec3(.72,.735,.695);
   if(id==7 || id==6) color*=vec3(.76,.984,.69)*(.59+.61*v_uv.y);

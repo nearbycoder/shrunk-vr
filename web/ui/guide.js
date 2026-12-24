@@ -1,5 +1,6 @@
 // Shared words and read-only decisions for the HUD, the pack and the XR slate.
 // Blood remains authoritative for reach, costs, physics, unlocks and outcomes.
+import { FAVOUR, favour, neighbours } from './neighbours.js';
 import { Out as O, Layout as L, Mode, Kind as K, Item, Gear, Size, Species, Build, Msg, Act } from '../schema.js';
 import { chapters, has, count, sizes, items, structures, gear, species, modes, objective } from '../content.js';
 export const infinite=b=>b[O.mode]===Mode.creative||b[O.mode]===Mode.engineering;
@@ -30,7 +31,7 @@ export function recipe(b,spec){
     const id=Item[key],need=n*(rank+1),qty=b[L.inventory+id];
     return {id,name:items[id],qty,need,ready:free||qty>=need};
   });
-  let bench=b[O.zone]===5||free;
+  let bench=b[O.zone]===5||free||has(b[O.errands],5);
   for(let i=0;i<b[O.built]&&!bench;i++){
     const k=atBuild(b,i);
     if(b[k]===b[O.zone]&&b[k+1]===Build.bench)bench=Math.hypot(b[k+2]-b[O.x],b[k+3]-b[O.y],b[k+4]-b[O.z])<4.5;
@@ -97,6 +98,10 @@ export function context(sim,forXR=false){
 }
 export function task(sim,pinned=-1){
   const b=sim.state;
+  if(pinned===FAVOUR){
+    const f=favour(sim);
+    if(f)return f.ready||f.done?'Visit '+sim.room.friend:sim.room.friend+' · '+f.label+' ('+f.qty+' in pack)';
+  }
   if(pinned>=0&&b[O.target]===pinned)return 'Find '+sim.level.nodes[pinned].name;
   if(b[O.held]>=0&&sim.level.nodes[b[O.target]]?.kind===K.pad)return 'Drop the marble into the striped cup';
   if(b[O.mode]===Mode.escape)return 'Recover the '+sim.room.core.toLowerCase();
@@ -170,7 +175,8 @@ export function notice(sim){
     [Msg.camp]:'Rest inside a leaf shelter',
     [Msg.shop]:'Move closer to a workbench',
     [Msg.challenge]:'Challenge complete!',
-    [Msg.give]:r.friend+' gave you chips, foil and rubber bands',
+    [Msg.give]:'Received '+neighbours[r.id]?.keepsake,
+    [Msg.chat]:r.friend,
     [Msg.saved]:'Checkpoint saved',
     [Msg.tryAgain]:'The marble missed · Try another route',
     [Msg.unlandable]:'Choose a closer landing spot',

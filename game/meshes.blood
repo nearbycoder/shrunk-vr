@@ -134,7 +134,7 @@ fn mesh_for(id: u32) -> bxr.geo.Mesh {
 /// forward shader. The remaining fields still follow the standard material ABI.
 fn material_for(id: u32) -> bxr.Material {
     let m = bxr.Material { params: math.Vec4.new(200.0 + id.to_f32(), 0.0, 0.0, 0.0) }
-    if id == SURFACE_CLAY || id == SURFACE_METAL || id == SURFACE_FABRIC || id == SURFACE_TILE || id == SURFACE_LACQUER || id == SURFACE_TIMBER || id == SURFACE_RUBBER || id == SURFACE_GLOW { m.flags |= bxr.abi.MATF_ROUND }
+    if id == SURFACE_LINEN || id == SURFACE_CLAY || id == SURFACE_METAL || id == SURFACE_FABRIC || id == SURFACE_TILE || id == SURFACE_LACQUER || id == SURFACE_TIMBER || id == SURFACE_RUBBER || id == SURFACE_GLOW { m.flags |= bxr.abi.MATF_ROUND }
     if id == SURFACE_LACQUER || id == SURFACE_SHELL || id == SURFACE_CHITIN { m.roughness = 0.26 }
     if id == SURFACE_EYE { m.roughness = 0.17 }
     if id == SURFACE_MONARCH || id == SURFACE_SILKMOTH || id == SURFACE_PETAL { m.flags = bxr.abi.MATF_TWO_SIDED }
@@ -162,6 +162,17 @@ fn material_for(id: u32) -> bxr.Material {
         m.flags = bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE
         m.layer = 12
     }
+    if id == SURFACE_DEW {
+        m.flags = bxr.abi.MATF_BLEND
+        m.roughness = 0.13
+        m.opacity = 0.51
+    }
+    if id == SURFACE_FOLIAGE { m.flags = bxr.abi.MATF_TWO_SIDED }
+    if id == SURFACE_MIRROR { m.metallic = 0.94; m.roughness = 0.118 }
+    if id == SURFACE_ENAMEL { m.roughness = 0.28 }
+    if id == SURFACE_WAX { m.roughness = 0.39 }
+    if id == SURFACE_SWIRL { m.roughness = 0.149 }
+    if id == SURFACE_ENAMEL || id == SURFACE_KNIT || id == SURFACE_PAGES || id == SURFACE_FELT || id == SURFACE_CORK { m.flags |= bxr.abi.MATF_ROUND }
     if id == SURFACE_GHOST {
         m.flags = bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED
         m.opacity = 0.56

@@ -1,5 +1,9 @@
 namespace shrunk
 
+// The compass can follow a request, switching from the nearest supply to
+// the neighbour once the player has enough, even after spending a material.
+const FAVOUR: u32 = 65534
+
 fn Node.selectable(n: Node) -> bool {
     n.visible && n.kind != KIND_SOLID && n.kind != KIND_WATER && n.kind != KIND_HAZARD &&
     n.kind != KIND_WALL && n.kind != KIND_MOVING && n.kind != KIND_DOOR && n.kind != KIND_LASER &&
@@ -31,6 +35,13 @@ fn Game.select(mut g: Game) {
     let unlocked = g.p.recovered()
     let puzzle = !g.p.solved() && g.p.mode == MODE_PUZZLE
     let need_control = !unlocked && !g.p.solved()
+    let ingredient = NONE
+    if g.pinned == FAVOUR {
+        for friend in g.nodes {
+            if friend.kind == KIND_FRIEND && friend.sub < 16 && !has(g.p.errands,g.p.zone) && !g.p.infinite() &&
+                g.p.inventory[friend.sub.to_u64()] < friend.amount.to_u32() { ingredient = friend.sub }
+        }
+    }
     for i in 0..g.nodes.len() {
         let n = g.nodes[i]
         if n.kind == KIND_PAD && g.held != NONE {
@@ -74,6 +85,10 @@ fn Game.select(mut g: Game) {
         if g.p.mode == MODE_SAFARI && n.kind == KIND_CRITTER && !has(g.p.photos,n.sub) { cost = d*0.02 }
         if g.p.mode == MODE_EXPEDITION && n.kind == KIND_CACHE { cost = d*0.02 }
         if g.pinned == i.to_u32() { cost = -10.0 }
+        if g.pinned == FAVOUR {
+            if n.kind == KIND_FRIEND { cost = -5.0 }
+            if n.kind == KIND_RESOURCE && n.sub == ingredient { cost = -20.0 + closeness*0.03 }
+        }
         if cost < goal { goal = cost; g.target = i.to_u32() }
     }
     let max_d = 1e5f32
@@ -136,6 +151,7 @@ fn Game.errand(mut g: Game, n: Node) {
     if supply < needed && !g.p.infinite() { g.tell(MSG_NEED,n.sub,needed-supply); return }
     if !g.p.infinite() { g.p.inventory[n.sub.to_u64()] -= needed }
     g.p.errands |= bit(g.p.zone)
+    g.pinned = NONE
     g.reward(ITEM_CHIP,3)
     g.reward(ITEM_FOIL,3)
     g.reward(ITEM_BAND,3)
@@ -183,12 +199,13 @@ fn Game.use_node(mut g: Game, index: u32, back: bool = false) {
             g.go(n.goal,1.32,KIND_LADDER)
         }
         KIND_ANCHOR => g.hook()
-        KIND_FRIEND => g.errand(n)
+        KIND_FRIEND => g.tell(MSG_CHAT,index)
         KIND_FINISH => {
-            if count(g.p.cores) >= g.zone_count {
+            if count(g.p.cores) >= g.zone_count && g.p.ending < MODEFLAG_RESTORE {
                 g.p.ending = MODEFLAG_END
                 g.tell(MSG_READY)
-            } else { g.tell(MSG_LOCKED) }
+            } else if g.p.ending >= MODEFLAG_RESTORE { g.tell(MSG_READY) }
+            else { g.tell(MSG_LOCKED) }
         }
         KIND_CHECKPOINT => {
             g.p.spawn = n.goal
@@ -212,6 +229,12 @@ fn Game.action_now(mut g: Game, c: [f32]) {
     if g.duration > 0.0 { return }
     match act {
         ACT_USE => g.use_node(if arg == NONE { g.near } else { arg }, other > 0.0)
+        ACT_HELP => {
+            if arg.to_u64() >= g.nodes.len() { return }
+            let n = g.nodes[arg.to_u64()]
+            if n.kind == KIND_FRIEND && n.visible && g.reachable(n) { g.errand(n) }
+            else { g.tell(MSG_REACH) }
+        }
         ACT_JUMP => g.jump()
         ACT_SHIFT => g.shift(arg)
         ACT_CRAFT => g.craft(arg)
@@ -226,7 +249,7 @@ fn Game.action_now(mut g: Game, c: [f32]) {
         ACT_EAT => {
             if g.p.inventory[ITEM_SEED.to_u64()] == 0 && !g.p.infinite() { g.tell(MSG_NO_SEED); return }
             if !g.p.infinite() { g.p.inventory[ITEM_SEED.to_u64()] -= 1 }
-            g.p.food = std.f32.min(100.0,g.p.food+34.0)
+            g.p.food = std.f32.min(100.0,g.p.food+(if has(g.p.errands,1) { 58.0 } else { 34.0 }))
             g.p.hp = std.f32.min(100.0,g.p.hp+12.0)
             g.tell(MSG_EAT)
             g.change()

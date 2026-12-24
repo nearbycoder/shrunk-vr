@@ -175,7 +175,7 @@ fn Game.hook(mut g: Game) {
         let delta = n.pos.sub(g.origin)
         let distance = delta.length()
         let dot = delta.normalize_or_zero().dot(g.dir)
-        if distance > 19.0 + g.p.levels[0].to_f32()*5.0 || dot < 0.37 { continue }
+        if distance > 19.0 + g.p.levels[0].to_f32()*5.0 + flag(has(g.p.errands,3))*8.0 || dot < 0.37 { continue }
         let weight = dot*1.5 - distance*0.015
         if weight > best { best = weight; pick = i.to_u32() }
     }

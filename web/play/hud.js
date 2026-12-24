@@ -1,3 +1,4 @@
+import { FAVOUR, favour, face, placeFace } from '../ui/neighbours.js';
 import { icons, icon } from '../ui/icons.js';
 import { thumb } from '../ui/thumb.js';
 import { Out as O, Layout as L, Gear, Kind as K, Mode, Msg } from '../schema.js';
@@ -44,6 +45,8 @@ export class HUD {
   say(text,sender='Pip',seconds=0){
     this.radio=text;this.caller=sender;
     this.radioTime=seconds||Math.max(5,2+text.length*.048);
+    this.face=face(sender);
+    $('transmission').querySelector('.portrait').style.backgroundPosition=placeFace(this.face);
     put($('caller'),sender);
     put($('words'),text);
   }
@@ -63,11 +66,13 @@ export class HUD {
     const {sim}=this.g,b=sim.state,n=b[O.notice],r=sim.room;
     const type=pictures[n];
     if(n===Msg.scanned)this.pinned=b[O.arg];
+    if(n===Msg.chat){this.messageTime=0;this.radioTime=0;return}
     if(n!==Msg.came)this.message(notice(sim),n===Msg.core?3.1:1.85,type?thumb(type,b[O.arg]):'');
     if(n===Msg.secret)this.say(r.secret,r.note);
     if(n===Msg.core&&story(b))this.say(r.story,'Field journal');
     if(n===Msg.fixed)this.say(r.solved,sim.room.id===5?'Nix':'Pip');
-    if(n===Msg.give)this.say('Take a little of our workshop stock. There’s always room here for another pair of hands.',r.friend);
+    if(n===Msg.give){this.pinned=-1;this.say(favour(sim).perk,r.friend)}
+    if(n===Msg.core)this.pinned=-1;
     if(n===Msg.noSeed)this.say('Seeds glint like bits of honey on the ground. Collect one, then visit again to offer it to a creature.');
     this.resample=0;
   }
@@ -94,7 +99,7 @@ export class HUD {
   compass(){
     const {sim,prefs,placing}=this.g,b=sim.state,i=b[O.target],n=sim.level.nodes[i];
     const a=this.target;
-    const wanted=this.pinned===i&&i>=0;
+    const wanted=this.pinned===FAVOUR||this.pinned===i&&i>=0;
     if(!n||placing>=0||!prefs.guidance||!isVisible(b,n)||b[O.moving]>0||
       !wanted&&[Mode.creative,Mode.relax,Mode.engineering,Mode.survival].includes(b[O.mode])){
       a.hidden=true;return;
@@ -148,7 +153,7 @@ export class HUD {
   }
   info(){
     const g=this.g,{sim}=g,b=sim.state;
-    if(this.pinned>=0&&(!sim.level.nodes[this.pinned]||!isVisible(b,sim.level.nodes[this.pinned])))this.pinned=-1;
+    if(this.pinned>=0&&this.pinned!==FAVOUR&&(!sim.level.nodes[this.pinned]||!isVisible(b,sim.level.nodes[this.pinned])))this.pinned=-1;
     put($('location'),story(b)?sim.room.place:modes[b[O.mode]].name);
     put($('progress'),statusText(b,sim.level));
     put($('mission'),task(sim,this.pinned));

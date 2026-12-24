@@ -87,7 +87,8 @@ kbd{font:500 13px/1.2 var(--mono);display:inline-grid;place-items:center;min-wid
 #quick button.on{color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
 #quick .thumb{width:42px}
 #transmission{top:76%;max-width:min(564px,83vw);width:max-content;gap:16px;padding:15px 16px 16px 20px;border-radius:18px;font-size:15px;font-weight:600;line-height:1.53;text-wrap:pretty;animation:appear .32s var(--ease)}
-#transmission .dial{height:44px;width:44px;flex:none;background:#f4ce6a;border-radius:50%;display:grid;place-items:center;color:#263523}
+.portrait{width:var(--portrait,65px);height:var(--portrait,65px);flex:none;border-radius:50%;display:block;background-image:url(../art/portraits.webp);background-size:309% 309%;box-shadow:inset 0 0 0 2px #f5e2ad7a,0 3px 12px #0002}
+#transmission .portrait{margin-left:-5px}
 #caller{color:var(--gold);font:500 11px/1.3 var(--mono);letter-spacing:.135em;text-transform:uppercase}
 #transmission p{margin-top:2px}
 .quiet{border-radius:50%;padding:6px;align-self:flex-start;color:var(--muted)}
@@ -153,7 +154,7 @@ kbd{font:500 13px/1.2 var(--mono);display:inline-grid;place-items:center;min-wid
  #context small{font-size:11px}
  #transmission{padding:10px 8px 11px 13px;gap:3px;font-size:13px;max-width:86vw;line-height:1.4}
  #caller{font-size:10px}
- #transmission .dial{display:none}
+ #transmission .portrait{--portrait:43px;margin:0 8px 0 -4px}
  #tips{font-size:11px}
  #hud.touch #status{top:calc(var(--top) + 78px)}
  #hud.touch #transmission{width:74vw;max-width:398px;top:68%;left:44%;font-size:12px}

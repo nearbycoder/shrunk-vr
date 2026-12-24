@@ -3,6 +3,8 @@ import * as ABI from '../bxr/abi.js';
 import { Simulation, campaignConfig } from './simulation.js';
 import { Mode, Out as O, Control as C } from '../schema.js';
 import { flatView } from './view.js';
+import { MovingLight } from './moving-light.js';
+import { bakeReflection } from './reflections.js';
 import { bakeShadows } from './shadows.js';
 
 // One renderer and one copy of Blood's asset library can visit any room,
@@ -18,6 +20,7 @@ export class Stage {
     this.transparent=false;this.hasScene=false;this.bakes=0;
     canvas.addEventListener('webglcontextrestored',()=>{
       this.sim.buildChanged=true;renderer.printed=false;
+      this.moving?.init();
       this.restored?.();
     });
   }
@@ -39,11 +42,15 @@ export class Stage {
     renderer.prepare(sim.x);
     await Promise.all([renderer.ready(),renderer.materialsJob]);
     sim.refresh();
+    if(!this.transparent)bakeReflection(renderer,sim,this.options.probe);
   }
   sync(){
     const {sim,renderer}=this;
     sim.x.sync(renderer);sim.refresh();
-    if(!sim.buildChanged||renderer.lost)return;
+    if(renderer.lost)return;
+    if(!this.transparent&&!this.moving)this.moving=new MovingLight(sim,renderer,this.options.moving);
+    this.moving?.draw(sim.buildChanged);
+    if(!sim.buildChanged)return;
     sim.buildChanged=false;
     bakeShadows(renderer,[sim.level.parts,sim.constructed],this.options.shadows||1536);
     this.bakes++;
@@ -69,8 +76,8 @@ export class Stage {
   }
   free(){
     const gl=this.renderer.gl;
-    for(const t of ['gardenDepth','surfaceMap','lightField'])if(this.renderer[t])gl.deleteTexture(this.renderer[t]);
-    this.sim.free();
+    for(const t of ['gardenDepth','surfaceMap','lightField','reflections','blackCube'])if(this.renderer[t])gl.deleteTexture(this.renderer[t]);
+    this.moving?.free();this.sim.free();
     this.renderer.dispose?.();
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }

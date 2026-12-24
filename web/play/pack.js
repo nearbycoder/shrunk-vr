@@ -4,11 +4,11 @@ import { has, species } from '../content.js';
 import { toolAction, notice } from '../ui/guide.js';
 import { icon } from '../ui/icons.js';
 import { settings, help, settingLabel } from './options.js';
-import { pages, tabs, workshop, supplies, wildlife, journal, map, scale, save, pause, ending, result, credits } from './pages.js';
+import { pages, tabs, workshop, supplies, wildlife, journal, map, scale, save, pause, ending, result, credits, contact } from './pages.js';
 
-const draw={gear:workshop,build:workshop,items:supplies,scale,wildlife,journal,map,pause,help,settings,credits,save,ending,result,
+const draw={gear:workshop,build:workshop,items:supplies,scale,wildlife,journal,map,pause,help,settings,credits,save,ending,result,contact,
   link:m=>m.g.partner?.html()||''};
-const headings={pause:'Paused',save:'Manage save',help:'How to play',settings:'Comfort & settings',credits:'Credits',ending:'The decision',result:'Journey'};
+const headings={contact:'Neighbours',pause:'Paused',save:'Manage save',help:'How to play',settings:'Comfort & settings',credits:'Credits',ending:'The decision',result:'Journey'};
 const tabsOnly=pages.map(([id])=>id);
 export class Pack {
   constructor(g){
@@ -68,7 +68,7 @@ export class Pack {
     if(!g.busy)g.save(true);
   }
   back(){
-    if(this.isPack||this.page==='pause'||['ending','result'].includes(this.page))this.close();
+    if(this.isPack||this.page==='pause'||['ending','result','contact'].includes(this.page))this.close();
     else if(this.page==='credits'&&this.previous==='result')this.open('result');
     else this.open('pause');
   }
@@ -148,6 +148,7 @@ export class Pack {
         if(tool){this.close();g.act(tool[1])}
         return;
       }
+      case 'give':g.act(Act.help,id);this.draw();return;
       case 'shift':this.close();g.shift(id);return;
       case 'pin':this.close();g.act(Act.pin,id);return;
       case 'probe':this.close();g.act(Act.probe,id);return;

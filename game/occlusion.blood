@@ -1,0 +1,45 @@
+/// Moving occluders are extracted from the same poses as the renderer, before
+/// any eye's frustum test. An animal just outside the view can cast a shadow
+/// into it. Tiny decorative parts are covered by their parent silhouette.
+namespace shrunk
+
+fn casts(surface: u32, s: math.Vec3) -> bool {
+    if surface == SURFACE_SHADOW || surface == SURFACE_HALO || surface == SURFACE_WING ||
+       surface == SURFACE_SKYBEAM || surface == SURFACE_DEW || surface == SURFACE_GLASS || surface == SURFACE_WATER ||
+       surface == SURFACE_SPARKLE || surface == SURFACE_LABEL || surface == SURFACE_PANEL { return false }
+    let a = s.abs()
+    a.x*a.y+a.y*a.z+a.z*a.x > 0.098
+}
+
+fn curved(shape: u32) -> f32 {
+    match shape {
+        SHAPE_BOX => 0.0
+        SHAPE_ROUND => 0.28
+        SHAPE_CUSHION => 0.47
+        SHAPE_ROD | SHAPE_REEL | SHAPE_TUBE => 0.69
+        _ => 1.0
+    }
+}
+
+@export("shrunk_cast")
+pub fn shrunk_cast(h: u64, mut out: [f32]) -> u32 {
+    let (lease, s) = open(h)
+    let i = 0u64
+    for a in s.game.scene.parts {
+        if !a.shown || !a.occluder || a.parent == -11 { continue }
+        if i+11 > out.len() { break }
+        let p = s.world.pos(a.e)
+        if p.y < -0.15 || p.y > 26.0 || p.x.abs() > 36.0 || p.z.abs() > 36.0 { continue }
+        let q = s.world.rot(a.e)
+        put(mut out,i,p)
+        out[i+3] = q.x
+        out[i+4] = q.y
+        out[i+5] = q.z
+        out[i+6] = q.w
+        put(mut out,i+7,s.world.scale(a.e))
+        out[i+10] = curved(a.shape)
+        i += 11
+    }
+    close(move lease,move s)
+    (i/11).to_u32()
+}

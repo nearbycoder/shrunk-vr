@@ -300,8 +300,10 @@ async travel(zone){
       this.hud.notice();this.audio.notice(this.sim);
       if(b[O.notice]===Msg.image)this.shot=b[O.arg];
       if(b[O.notice]===Msg.book)this.open('gear');
+      if(b[O.notice]===Msg.chat)this.open('contact');
+      if(b[O.notice]===Msg.ready&&this.lastEnd===b[O.end])this.open(b[O.end]===F.end?'ending':'result');
       if(b[O.notice]===Msg.move||b[O.notice]===Msg.jumper)this.partner?.sync();
-      if(this.paused)this.menu.note?.(this.hud.toast);
+      if(this.paused&&b[O.notice]!==Msg.chat)this.menu.note?.(this.hud.toast);
     }
     if(b[O.size]!==this.lastSize){
       if(!this.immersive){

@@ -2,6 +2,7 @@ import { Out as O, Mode, ModeFlag as F, Build, Act, Gear, Item, Kind as K, Layou
 import { chapters, sizes, modes, gear, structures, species, items, count, has, endings, repo } from '../content.js';
 import { toolAction, recipe, atBuild, infinite, story, task, signal, timeText, isVisible, isMount, unlockText } from '../ui/guide.js';
 import { icon } from '../ui/icons.js';
+import { favour, portrait, neighbours, FAVOUR } from '../ui/neighbours.js';
 import { thumb } from '../ui/thumb.js';
 
 export const pages=[
@@ -145,6 +146,22 @@ export function wildlife(m){
       '<span class="quiet-note">Lives in another room</span>')+
       (picture?'<button class="button compact glass" data-cmd="download-photo/'+id+'" hidden>'+icon('download',16)+'Photo</button>':''))+'</div>';
 }
+export function contact(m){
+  const {sim}=m.g,r=sim.room,f=favour(sim);
+  if(!f)return '<div class="solo">'+r.friend+'</div>';
+  const ask=f.done?'Favour complete':r.favor;
+  const key=f.done?'close':f.ready?'give/'+f.id:'pin/'+FAVOUR;
+  return '<div class="conversation letter">'+
+    '<div class="character">'+portrait(r.id,316)+'<div>'+cap(f.trade)+'<h2>'+r.friend+'</h2></div></div>'+
+    '<div class="dialogue"><blockquote>“'+f.body+'”</blockquote>'+
+    '<details class="hint"><summary>'+icon('book',19)+'Tell me about this place</summary><p>“'+f.memory+'”</p></details>'+
+    '<div class="hand-in">'+(f.done?icon('check',35):thumb('item',f.item))+
+    '<div><b>'+ask+'</b><p>'+(f.done?'Three chips, foil sheets and bands added where space allows.':(f.free?'Unlimited':f.qty+' / '+f.need)+' in your pack')+'</p></div></div>'+
+    '<div class="keepsake">'+icon('spark',19)+'<div><b>'+f.keepsake+'</b><p>'+f.perk+'</p></div></div>'+
+    foot(button(key,f.action,f.done?'arrow':f.ready?'heart':'target','primary')+(f.done?'':button('close','Maybe later')))+
+    '</div></div>';
+}
+const entry=(id,name,words,action='')=>'<div class="entry-person excerpt">'+portrait(id,56)+'<div><b>'+name+'</b><p>'+words+'</p>'+action+'</div></div>';
 export function journal(m){
   const {g}=m,b=g.b,{sim}=g,r=chapters[m.chosen.journal],mode=modes[b[O.mode]];
   const current=r.id===b[O.zone];
@@ -153,12 +170,14 @@ export function journal(m){
     [O.cores,'Parts'],[O.secrets,'Notes'],[O.errands,'Favours'],[O.photos,'Photos']
   ].map(([idx,label])=>'<div><b>'+count(b[idx])+'</b><span>'+label+'</span></div>').join('')+'</div>';
   const picker=visits.map(x=>row('select/'+x.id,x.place,has(b[O.cores],x.id)?'spark':'book',x.id===r.id)).join('');
+  const f=neighbours[r.id]||r.neighbour,done=has(b[O.errands],r.id);
   const info=[
-    card('Test log',r.intro,'book'),
-    card(r.id===5?'Nix':'Pip',r.radio,'radio'),
+    entry(7,'Sol’s test log',r.intro),
+    entry(r.id===5?5:6,r.id===5?'Nix':'Pip',r.radio),
     has(b[O.cores],r.id)?card(r.core,r.story,'spark'):'',
     has(b[O.secrets],r.id)?card(r.note,r.secret,'book'):'',
-    card(r.friend,has(b[O.errands],r.id)?'Favour complete. '+r.friend+' helped replenish your supplies.':r.favor,'people')
+    f?entry(r.id,r.friend+' · '+f.trade,done?f.keepsake+' · '+f.perk:r.favor,
+      !done&&current?button('pin/'+FAVOUR,'Track favour','target'):''):''
   ].join('');
   return '<div class="list-page journal-list">'+cap(mode.name)+'<h3>'+mode.goal+'</h3><p>'+mode.description+'</p>'+status+
     '<div class="choices">'+picker+'</div></div>'+
@@ -193,7 +212,7 @@ export function save(m){
 }
 export function ending(m){
   const n=count(m.g.b[O.secrets]);
-  return '<div class="letter finale">'+cap('Parallax Engine · All parts recovered')+'<h2>One charge left.</h2>'+
+  return '<div class="letter finale">'+portrait(5,98)+cap('Parallax Engine · All parts recovered')+'<h2>One charge left.</h2>'+
     '<p>Nix puts her hand on the switch. “The engine can take you home. It can keep our town lit. I wish we could do both.”</p>'+
     '<div class="final-choices">'+[
       ['Go home','Return to human size.'],['Stay small','Make a home in the borough.'],

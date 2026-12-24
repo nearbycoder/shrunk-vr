@@ -56,7 +56,7 @@ export function pulley(k,x,z,top){
 export function marble(k,p,goal,r=.485,c=0x51adcc,weight=1.32){
   const n=k.node(K.loose,0,p,{name:'Steel marble',half:[r,r,r],goal,amount:weight});
   k.bind(n,()=>{
-    k.ball(zero,r*2,c,M.metal);
+    k.globe(zero,r*2,c,k.puzzle===3?M.swirl:M.mirror);
     k.ring(zero,r*2.12,ivory,M.lacquer,identity,true);
     k.ring(zero,r*2.08,brass,M.metal,qx(pi/2),true);
     k.ball([0,r*.9,0],r*.36,light,M.glow);

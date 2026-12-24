@@ -114,6 +114,14 @@ export class GLRenderer {
     this.baseInstance = gl.getExtension('WEBGL_draw_instanced_base_vertex_base_instance');
     this.programs = new Programs(gl);
     this.timer = new GpuTimer(gl);
+    // A complete cube must be bound even in a room lit only by its sky.
+    // While the six faces are rendered this also avoids reading our target.
+    this.reflections = null;
+    this.blackCube = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.blackCube);
+    gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.RGBA8, 1, 1);
+    gl.activeTexture(gl.TEXTURE0);
     this.instances = Array.from({ length: RING }, () => gl.createBuffer());
     this.instanceBytes = new Int32Array(RING);
     this.overlayInstances = Array.from({ length: RING }, () => gl.createBuffer());
@@ -353,6 +361,17 @@ export class GLRenderer {
     this.#finish();
   }
 
+  /** A mono view into an offscreen target, used to light curved surfaces. */
+  drawProbe(x, frameBuffer, size) {
+    const { gl } = this;
+    this.#upload(x, 1, false);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuffer);
+    gl.viewport(0, 0, size, size);
+    this.#start();
+    this.#pass(x, 0, 0);
+    gl.bindVertexArray(null);
+  }
+
   drawXR(x, frame, pose) {
     if (this.lost || !this.#target) return;
     const { gl } = this;
@@ -448,6 +467,10 @@ export class GLRenderer {
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_3D,this.lightField);
     }
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.reflections || this.blackCube);
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, this.movingDepth || this.gardenDepth || null);
     this.textures.bindNoise();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances[this.#slot]);

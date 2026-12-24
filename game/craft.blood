@@ -4,7 +4,7 @@ namespace shrunk
 
 fn Journey.capacity(p: Journey) -> u32 {
     if p.infinite() { return 9999 }
-    24 + 16*p.levels[GEAR_SATCHEL.to_u64()]
+    24 + 16*p.levels[GEAR_SATCHEL.to_u64()] + (if has(p.errands,2) { 12u32 } else { 0u32 })
 }
 
 fn Game.reward(mut g: Game, id: u32, qty: u32) {
@@ -20,6 +20,7 @@ fn Game.harvest(mut g: Game, index: u32) {
     let i = n.sub.to_u64()
     if g.p.inventory[i] >= g.p.capacity() && n.kind != KIND_CACHE { g.tell(MSG_FULL, n.sub); return }
     let extra = if g.p.geared(GEAR_SCOOP) { g.p.levels[GEAR_SCOOP.to_u64()] } else { 0u32 }
+    if (n.sub == ITEM_SEED && has(g.p.errands,0)) || (n.sub == ITEM_CHIP && has(g.p.errands,4)) { extra += 1 }
     let amount = std.num.min(g.p.capacity()-g.p.inventory[i], n.amount.to_u32()+extra)
     g.reward(n.sub, amount)
     if n.kind == KIND_CACHE {
@@ -65,7 +66,7 @@ fn Game.craft(mut g: Game, item: u32) {
         if !g.p.infinite() && r.rank > count(g.p.cores) && g.p.mode != MODE_SURVIVAL && g.p.mode != MODE_EXPEDITION {
             g.tell(MSG_LOCKED,item,r.rank); return
         }
-        if old >= 1 && !g.p.infinite() && !g.by_structure(BUILD_BENCH,4.5) && g.p.zone != 5 {
+        if old >= 1 && !g.p.infinite() && !g.by_structure(BUILD_BENCH,4.5) && g.p.zone != 5 && !has(g.p.errands,5) {
             g.tell(MSG_SHOP); return
         }
         if !g.pay(r,old+1) { return }

@@ -20,7 +20,7 @@ const fragment=`#version 300 es
 precision mediump float;
 void main(){}`;
 
-const translucent = new Set([Surface.shadow,Surface.halo,Surface.glass,Surface.label,Surface.panel,Surface.skybeam,Surface.water,Surface.sparkle]);
+const translucent = new Set([Surface.shadow,Surface.halo,Surface.dew,Surface.glass,Surface.label,Surface.panel,Surface.skybeam,Surface.water,Surface.sparkle]);
 export function bakeShadows(renderer, groups, size=1536) {
   const gl=renderer.gl;
   renderer.stock();
