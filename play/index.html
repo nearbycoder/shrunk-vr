@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#08130f">
+  <title>Play Shrunk — A miniature XR adventure</title>
+  <link rel="icon" type="image/svg+xml" href="../brand/mark.svg">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="preload" href="../shrunk.wasm" as="fetch" crossorigin>
+  <link rel="preload" href="../fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../ui/shared.css">
+  <link rel="stylesheet" href="../ui/launch.css">
+  <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="./pack.css">
+</head>
+<body>
+  <main id="game" aria-label="Shrunk">
+    <canvas id="viewport" tabindex="0" aria-label="Adventure view. Press H for controls and Tab to open your field pack."></canvas>
+    <div id="hurt"></div>
+    <section id="gate" hidden aria-labelledby="gate-title">
+      <img src="../brand/wordmark.svg" width="367" height="92" alt="Shrunk">
+      <h1 id="gate-title">Step inside</h1>
+      <p>Sit or stand somewhere comfortable with room to stretch your arms. Pip will show you the rest.</p>
+      <button class="button primary" data-do="vr"><i data-icon="headset" data-size="34"></i>Enter VR</button>
+      <div><button class="button glass compact" data-do="ar"><i data-icon="box" data-size="20"></i>Tabletop</button><button class="button glass compact" data-do="flat">Play on this screen</button></div>
+    </section>
+    <div id="hud" hidden>
+      <header class="bar">
+        <button id="objective" data-do="journal" aria-label="Open journal">
+          <span class="region"><i data-icon="compass" data-size="16"></i><span id="location"></span><b id="progress"></b></span>
+          <span id="mission"></span><span id="task-meter" hidden></span>
+        </button>
+        <div class="top-right">
+          <button class="hud-button manifest" data-do="vr" aria-label="Enter VR" title="Enter VR" hidden><i data-icon="headset"></i><span>Enter VR</span></button>
+          <button class="hud-button manifest" data-do="ar" aria-label="Tabletop" title="Place a tabletop world" hidden><i data-icon="box"></i><span>Tabletop</span></button>
+          <button class="hud-button" data-do="sound" aria-label="Toggle sound" title="Toggle sound" id="audio-icon"></button>
+          <button class="hud-button" data-do="pack" aria-label="Field pack" title="Field pack · Tab"><i data-icon="pack" data-size="23"></i><span>Pack</span></button>
+          <button class="hud-button" data-do="pause" aria-label="Pause" title="Pause · Escape"><i data-icon="pause" data-size="22"></i></button>
+        </div>
+      </header>
+      <div id="frame-rate" hidden></div>
+      <div id="target" hidden><span class="aim-ring"></span><b></b></div>
+      <div id="crosshair"></div>
+      <div id="context" hidden></div>
+      <div id="toast" role="status" aria-live="polite" hidden></div>
+      <aside id="transmission" hidden>
+        <span class="portrait" aria-hidden="true"></span>
+        <div><b id="caller"></b><p id="words"></p></div>
+        <button class="quiet" data-do="silence" aria-label="Dismiss message"><i data-icon="close" data-size="16"></i></button>
+      </aside>
+      <div id="tips" hidden></div>
+      <section id="status">
+        <button class="scale-button" data-do="scale" title="Scale dial · Q">
+          <span class="meter-ring" id="body-size"><i data-icon="ruler" data-size="24"></i></span>
+          <span id="height"></span>
+        </button>
+        <div class="vitals">
+          <div class="health" title="Health"><i data-icon="heart" data-size="17"></i><div><b id="health"></b></div></div>
+          <div class="energy" title="Nutrition"><i data-icon="seed" data-size="17"></i><div><b id="food"></b></div></div>
+          <div class="stamina" title="Stamina"><i data-icon="spark" data-size="17"></i><div><b id="stamina"></b></div></div>
+        </div>
+      </section>
+      <div id="quick"></div>
+      <div id="touch-deck">
+        <div id="pad"><span></span></div>
+        <button aria-label="Jump or glide" class="touch-key" id="jump"><i data-icon="jump" data-size="29"></i></button>
+        <button aria-label="Interact" class="touch-key" id="use" data-do="use"><i data-icon="hand" data-size="33"></i></button>
+        <button aria-label="Alternate action" class="touch-key" id="other" data-do="other"><i data-icon="rotate"></i></button>
+      </div>
+      <div id="construction" hidden></div>
+    </div>
+    <div id="blink"></div>
+    <div id="curtain" hidden></div>
+    <div id="loading">
+      <div class="load-art"></div>
+      <div class="load-shade"></div>
+      <div class="load-card">
+        <img src="../brand/mark.svg" width="49" height="49" alt="">
+        <div class="small-label" id="arrival">Shrunk</div>
+        <h1 id="destination">Into the garden</h1>
+        <p id="load-message">Starting the Parallax Engine…</p>
+        <div id="load-track"><div></div></div>
+        <div class="actions" id="recovery" hidden><button class="button primary compact" onclick="location.reload()">Try again</button><a class="button glass compact" href="../">Home</a></div>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to start the adventure.</noscript>
+  </main>
+  <dialog class="pack" id="panel" aria-label="Field pack"></dialog>
+  <dialog class="launcher" id="launcher"></dialog>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+import { checkpoint } from './people.js';
+export { resident, checkpoint } from './people.js';
+import { fieldEquipment } from './tools.js';
+import { traveller } from './traveller.js';
+import {S,M,A,K,qx,qy,qz,rot,add,mul,pi,tau,ink,brass,steel,red,light,ivory,leaf,identity,zero,choose,shade} from './kit.js';
+import {pencil,button,bottleCap,lamp} from './construction.js';
+import {chapters,items} from '../content.js';
+import {Item,Mode} from '../schema.js';
+
+export function pickup(k,what,x,z,y=0,amount=2){
+  const id=typeof what==='number'?what:Item[what];
+  const p=[x,y+.31,z],node=k.node(K.resource,id,p,{name:items[id],amount,half:[.5,.36,.5]});
+  k.bind(node,()=>{
+    k.shadow([0,-.31,0],1.48,1.26);
+    switch(id){
+      case Item.leaf:
+        k.part(S.leaf,M.leaf,0xa1dd39,[-.34,-.18,.51],[.94,1.52,.84],rot(-1.19,-.55));
+        k.line([-.34,-.174,.51],[.25,.25,-.54],.043,0xdee777);
+        break;
+      case Item.seed:
+        for(let i=0;i<3;i++){
+          const a=i*tau/3;
+          k.ball([.265*Math.sin(a),-.08,.265*Math.cos(a)],[.34,.41,.63],i===1?0xbc7525:0xffbd49,M.lacquer,rot(.23,a,.12));
+          k.ball([.235*Math.sin(a),.074,.235*Math.cos(a)],[.076,.083,.48],0xffdd8d,M.clay,qy(a));
+        }break;
+      case Item.clip:
+        k.cord([[-.32,-.17,.22],[.46,-.09,.22],[.62,-.09,.14],[.62,-.09,-.18],[.46,-.09,-.26],[-.47,-.187,-.26],[-.59,-.19,-.16],[-.59,-.19,.046],[-.47,-.19,.119],[.29,-.08,.119],[.38,-.08,.03],[.29,-.08,-.115],[-.28,-.17,-.115]],.092,0xe6fbff,M.metal);break;
+      case Item.string:
+        for(const r of [-.29,.29])k.rod([0,r*.78,0],.774,.094,0xc99964,M.timber);
+        k.rod(zero,.564,.38,ivory,M.fabric);
+        for(let i=0;i<4;i++)k.ring([0,i*.086-.133,0],.61,0xa98361,M.fabric,identity,true);
+        k.cord([[0,-.2,0],[.51,-.265,.1],[.73,-.26,.41]],.044,ivory);
+        break;
+      case Item.button:button(k,[0,-.16,0],.59,0x27c2b5);break;
+      case Item.cap:bottleCap(k,[0,-.3,0],.59,red);break;
+      case Item.band:
+        k.part(S.ring,M.rubber,0xff914c,[0,-.18,0],[1.38,.52,.69],qy(.65));
+        k.part(S.ring,M.rubber,0xf4cc39,[.1,-.07,.18],[1.18,.54,.78],qy(-.56));break;
+      case Item.toothpick:
+        for(const [j,a] of [-.618,-.314,.237].entries()){
+          k.group([0,-.19+j*.061,a*.23],rot(0,a*.37,pi/2),1,()=>{
+            k.rod(zero,.109,1.209,0xf6c579,M.timber);
+            k.part(S.point,M.timber,0xffdc91,[0,.714,0],[.109,.231,.109]);
+            for(const y of [-.551,-.461])k.rod([0,y,0],.115,.042,0xb67541,M.timber);
+          });
+        }break;
+      case Item.chip:
+        k.soft([0,-.16,0],[1,.23,.81],0x147061,M.metal);
+        k.box([0,.018,0],[.51,.16,.56],0x19252c);
+        for(const s of [-1,1])for(let i=0;i<4;i++)k.box([s*.415,-.02,-.283+.19*i],[.28,.096,.093],brass,M.metal);
+        k.pebble([.12,.12,.12],.081,light,M.glow);break;
+      case Item.cloth:
+        for(let i=0;i<3;i++)k.soft([0,-.24+i*.125,0],[.92,.16,.67],i%2?0xedad8b:0xd64f55,M.fabric,qy(.25*i));break;
+      case Item.wood:
+        // A curled pencil shaving, including its painted outer edge.
+        for(let i=0;i<24;i++){
+          const t=i/24,a=t*tau*1.18,r=.49-.259*t;
+          const d=r*.333;
+          const pos=[Math.sin(a)*r,-.096+t*.278,Math.cos(a)*r];
+          k.box(pos,[d,.335,.039],0xeaae65,M.timber,rot(.192,a,.068));
+          k.box(add(pos,[.019*Math.sin(a),.165,.019*Math.cos(a)]),[d,.047,.048],0xe24725,M.lacquer,qy(a));
+        }break;
+      case Item.foil:
+        for(let j=0;j<4;j++){
+          const f=j*1.556;
+          k.part(S.gem,M.metal,0xc8d6ee,[.267*Math.sin(f),-.077+j*.017,.191*Math.cos(f)],[.714,.371,.558],rot(.29*j,1.39*j,.437*j));
+        }
+        for(let j=0;j<6;j++)k.box([.129*j-.32,.109,.164*Math.sin(j)],[.171,.046,.46],j%2?steel:0xecfeff,M.metal,rot(.23*Math.sin(j*3),j*.623,.479*Math.cos(j)));
+        break;
+      case Item.plastic:
+        for(let i=0;i<3;i++){
+          const c=[0x35c7cf,0x0a7eb7,0x84fbdf][i];
+          k.group([-.189+i*.198,-.206+i*.089,.071*Math.sin(i)],rot(.101,.786*i,.067),1,()=>{
+            k.soft(zero,[.829,.109,.497],c,M.lacquer);
+            k.soft([.361,.097,0],[.107,.157,.484],c,M.lacquer);
+            k.ring([-.154,.062,.026],.212,c,M.lacquer);
+          });
+        }break;
+      default:
+        for(let i=0;i<4;i++)k.pebble([-.35+i*.16,-.04,.197*Math.sin(i*4)],[.56,.47,.47],id===Item.foil?0xb2cdda:0x42c7d8,id===Item.foil?M.metal:M.lacquer,rot(i*.6,i*.87));
+    }
+    k.part(S.gem,M.glow,0xffb339,[0,.474,0],[.094,.164,.094],identity,A.bob,2.4,x,14);
+    k.lod(13,()=>k.halo([0,.51,0],.37,0xcd8832));
+  });
+  return node;
+}
+export function supplies(k,positions){
+  for(const [name,x,z,y,num] of positions)pickup(k,name,x,z,y,num);
+}
+export {core} from './components.js';
+import {portal} from './gates.js';
+export {portal} from './gates.js';
+export function anchor(k,p,goal){
+  const id=k.node(K.anchor,0,p,{name:'Grapple ring',half:[.896,.896,.896],goal});
+  k.bind(id,()=>{
+    k.ring(zero,1.62,brass,M.metal,qx(pi/2));
+    k.ring(zero,1.15,0xffba24,M.glow,qx(pi/2),true);
+    k.rod([0,.92,0],.26,.61,brass,M.metal);
+    k.soft([0,1.37,0],[.85,.43,.77],red,M.lacquer);
+  });
+}
+export { control } from './instruments.js';
+export function cache(k,x,z,y=0){
+  const n=k.node(K.cache,Item.cap,[x,y+.42,z],{name:'Lost tin',amount:2});
+  k.bind(n,()=>{
+    k.soft(zero,[1.67,.84,.896],0x914820,M.timber);
+    k.soft([0,.404,0],[1.71,.261,.946],brass,M.metal);
+    for(const x of [-.47,.47])k.soft([x,0,0],[.14,.96,.95],ink,M.metal);
+    k.soft([0,.17,.47],[.32,.33,.148],0xffd66a,M.glow);
+  });
+}
+export { letter as secret } from './hatches.js';
+import { hatch } from './hatches.js';
+export function tunnel(k,from,to,limit=1.01){
+  for(const [p,q] of [[from,to],[to,from]]){
+    k.node(K.passage,0,p,{name:limit<1?'Hairline passage':'Hidden passage',param:limit,goal:add(q,[0,-.61,1.34])});
+    k.ball(p,[2.01,2.12,.5],0x130f1c,M.flat);
+    k.ring(p,2.22,0x866044,M.timber,qx(pi/2));
+    for(let i=0;i<4;i++)k.pebble(add(p,[-.51+.34*i,-.26,.24]),.107,light,M.glow);
+  }
+}
+export function common(k,options={}){
+  const z=k.room.id;
+  if(k.room.side)hatch(k,k.room.parent,0,23,0,0,pi);
+  else {
+    if(z>0)portal(k,z-1,-7,23,0,true);
+    if(z<chapters.length-1)portal(k,z+1,...(options.exit||[2,-23,0]));
+    const h=options.hatch;
+    if(h)hatch(k,z+chapters.length,...h);
+  }
+  checkpoint(k,-4.3,18.5);
+  k.bind(-2,()=>k.rod(zero,.02,1,ivory));
+  k.bind(-4,()=>traveller(k,true));
+  k.bind(-14,()=>traveller(k,false));
+  fieldEquipment(k);
+  // A human sees the field station as a little tabletop installation.
+  k.bind(-11,()=>{
+    k.soft([0,-10,0],[506,18,425],0xb47a47,M.timber);
+    pencil(k,[96,8,62],175,9,qz(1.19));
+    k.rod([-113,42,-34],82,85,0x128692,M.lacquer);
+    k.rod([-113,85,-34],72,2,0x613327,M.lacquer);
+    k.ring([-153,48,-34],51,0x128692,M.lacquer,qx(pi/2));
+    k.box([0,-216,0],[1490,13,1335],0xb28259,M.timber);
+  });
+  const random=k.rng;
+  for(let j=0;j<160;j++) k.part(S.gem,M.sparkle,0xffdd8c,[random(-26,26),random(.32,14),random(-29,21)],random(.012,.042),identity,A.sparkle,random(.14,1.1),random(0,18),28);
+}

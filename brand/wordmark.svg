@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 734 184" fill="none" role="img" aria-label="Shrunk">
+  <defs>
+    <linearGradient id="face" x2="0.1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fffef2"/><stop offset=".63" stop-color="#fffce9"/><stop offset="1" stop-color="#f0e7c9"/>
+    </linearGradient>
+    <linearGradient id="sides" x2="0" y2="1">
+      <stop stop-color="#b6a376"/><stop offset="1" stop-color="#75644d"/>
+    </linearGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".53" numOctaves="3" seed="17" result="sand"/>
+      <feColorMatrix type="saturate" values="0" in="sand"/>
+      <feComponentTransfer><feFuncR type="linear" slope="8" intercept="-1.81"/><feFuncG type="linear" slope="8" intercept="-1.81"/><feFuncB type="linear" slope="8" intercept="-1.81"/><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
+    </filter>
+    <mask id="print"><path fill="white" filter="url(#grain)" d="M0 0H734V184H0Z"/></mask>
+    <g id="type" fill-rule="evenodd" transform="translate(19 15) skewX(-6)">
+      <path d="M4 23 24 3 94 2 108 17 108 48H69V36L64 31H49L44 36V51L49 56 92 71 107 85V139L88 158H17L0 142V108H40V124L45 129H61L66 124V105L62 101 18 86 4 72Z"/>
+      <path d="M117 1 157 0V62H181V-1L221-2V154L181 155V96H157V155L117 156V123L121 119 117 120Z"/>
+      <path d="M231-2 319-4 339 16V76L324 91 342 154H299L285 101H271V154H231ZM271 28V70H291L298 63V34L292 28Z"/>
+      <path d="M349-5H389V115L396 122H409L416 115V-5L456-4V134L435 154H369L349 134Z"/>
+      <path d="M466-4 502-3 537 71V-3L573-1V155H537L502 83V154H466Z"/>
+      <path d="M583 0 623 1V61L656 2 702 4 656 78 700 158H653L623 99V157L583 156Z"/>
+    </g>
+  </defs>
+  <g transform="rotate(-1.2 366 90)">
+    <use href="#type" fill="#0a140d" stroke="#111a10" stroke-linejoin="round" stroke-width="5" transform="translate(0 6)"/>
+    <use href="#type" fill="url(#sides)" transform="translate(0 4)"/>
+    <use href="#type" fill="#aba385"/>
+    <g mask="url(#print)"><use href="#type" fill="url(#face)"/></g>
+  </g>
+</svg>
