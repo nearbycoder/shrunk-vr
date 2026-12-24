@@ -3,12 +3,13 @@
 namespace shrunk
 
 fn Game.configure(mut g: Game, data: [f32]) {
-    if data.len() < 3 { return }
+    if data.len() < LAYOUT_CONFIG_HEADER { return }
     g.zone_count = clip(data[0], 1.0, 16.0).to_u32()
+    g.room_count = clip(data[3],g.zone_count.to_f32(),16.0).to_u32()
     g.begin(clip(data[1], 0.0, 10.0).to_u32(), clip(data[2], 0.0, 16777215.0).to_u32())
     g.recipes.truncate(0)
-    for i in 0..((data.len()-3) / LAYOUT_CONFIG_STRIDE) {
-        let at = 3 + i * LAYOUT_CONFIG_STRIDE
+    for i in 0..((data.len()-LAYOUT_CONFIG_HEADER) / LAYOUT_CONFIG_STRIDE) {
+        let at = LAYOUT_CONFIG_HEADER + i * LAYOUT_CONFIG_STRIDE
         let r = RecipeData {
             build: data[at] > 0.0
             id: data[at+1].to_u32()
@@ -27,7 +28,7 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
     let end = LAYOUT_LEVEL_HEADER + total * LAYOUT_NODE_STRIDE
     if total > LAYOUT_OBJECT_SLOTS || b.len() < end { return }
     let zone = b[1].to_u32()
-    if zone >= g.zone_count { return }
+    if zone >= g.room_count { return }
     let restore = b[2] == 1.0
     g.puzzle = b[3].to_u32()
     g.radius = b[4]
@@ -38,6 +39,8 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
     g.sun = xyz(b, 17)
     g.fog = b[20]
     g.active = false
+    g.progress = 0
+    g.secondary = 0.0
     g.charge = 0.0
     g.next_zone = NONE
     g.p.zone = zone

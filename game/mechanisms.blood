@@ -20,6 +20,7 @@ fn Game.solve(mut g: Game, method: u32) {
 
 fn Game.turn(mut g: Game, id: u32, back: bool = false) {
     if g.p.solved() { g.tell(MSG_POWERED,g.p.zone); return }
+    if g.puzzle == 8 || g.puzzle == 10 { g.fit(id); return }
     let n = g.nodes[id.to_u64()]
     let channel = n.sub
     let steps = std.num.max(2u32,n.amount.to_u32())
@@ -49,7 +50,7 @@ fn Game.launch_ball(mut g: Game) {
     if g.held != NONE { g.drop(false) }
     for i in 0..g.nodes.len() {
         let n = g.nodes[i]
-        if n.kind != KIND_LOOSE { continue }
+        if n.kind != KIND_LOOSE || n.state > 0.5 { continue }
         g.phys.teleport(n.body,n.home,math.Quat.IDENTITY)
         let direction = flat(n.goal.sub(n.home)).normalize_or_zero()
         let across = v(-direction.z,0.0,direction.x)
@@ -85,7 +86,7 @@ fn Game.bodies(mut g: Game, dt: f32, c: [f32]) {
     let load = false
     for i in 0..g.nodes.len() {
         let n = g.nodes[i]
-        if n.kind != KIND_LOOSE { continue }
+        if n.kind != KIND_LOOSE || n.state > 0.5 { continue }
         load = true
         if i.to_u32() == g.held {
             let target = if c[CONTROL_GRIP] > 0.0 { xyz(c,CONTROL_HAND_X) } else { g.origin.add(g.dir.scale(2.7*std.f32.sqrt(g.p.scale()))) }
@@ -113,7 +114,7 @@ fn Game.bodies(mut g: Game, dt: f32, c: [f32]) {
     g.phys.step(dt)
     for i in 0..g.nodes.len() {
         let n = g.nodes[i]
-        if n.kind != KIND_LOOSE { continue }
+        if n.kind != KIND_LOOSE || n.state > 0.5 { continue }
         let (at,turn) = g.phys.pose(n.body)
         n.pos = at
         n.rot = turn
@@ -131,6 +132,7 @@ fn Game.bodies(mut g: Game, dt: f32, c: [f32]) {
 }
 
 fn Game.machinery(mut g: Game, dt: f32) {
+    if g.puzzle >= 6 && g.puzzle <= 11 { g.discoveries(dt); return }
     if g.p.solved() { return }
     let connected = 0u32
     let controls = 0u32
@@ -254,7 +256,7 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
             n.state = flag(g.accessible(n.sub,false))
             n.stride += (n.state-n.stride)*clip(dt*5.77,0.0,1.0)
             let d = n.pos.sub(g.p.pos)
-            if n.stride > 0.91 && d.x.abs() < 1.13 && d.z.abs() < 0.278 && d.y >= -0.14 && d.y < 1.87 &&
+            if (n.flags & 8) == 0 && n.stride > 0.91 && d.x.abs() < 1.13 && d.z.abs() < 0.278 && d.y >= -0.14 && d.y < 1.87 &&
                 g.p.size <= SIZE_INSECT && g.duration == 0.0 && g.next_zone == NONE && !g.tabletop {
                 g.visit(n.sub,false)
             }
@@ -293,8 +295,8 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
                 if n.time >= 1.0 { n.state = 0.0; n.time = 0.0; n.pos = n.home }
             }
         } else if n.kind == KIND_UPDRAFT {
-            n.visible = g.p.solved()
-            if n.visible && inside(g.p.pos,n.pos,n.half,0.0) && g.p.pos.y < n.pos.y+n.half.y {
+            n.visible = g.p.solved() || (n.flags & 2) != 0
+            if n.visible && !g.comfort && !g.tabletop && g.duration == 0.0 && inside(g.p.pos,n.pos,n.half,0.0) && g.p.pos.y < n.pos.y+n.half.y {
                 g.vel.y = 7.1
             }
         } else { continue }

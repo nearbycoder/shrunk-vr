@@ -1,3 +1,4 @@
+import { hidden } from './hidden.js';
 import { Mode, Species, Gear, Build, Item, Size, Kind, Out as O } from './schema.js';
 
 export const title='Shrunk';
@@ -105,6 +106,7 @@ export const chapters=[
     friend:'Nix',favor:'One clip for the intercom',note:'A door, twice',secret:'A door can be a wall when you only see it from one side. I built the dial so we could see both. — Nix',
     load:()=>import('./levels/garage.js')}
 ];
+export const rooms=[...chapters,...hidden];
 export const endings=[
   ['Back to the big world','You open your eyes beside the workbench. A tiny red light blinks six times from a crack in the skirting board. You blink back.'],
   ['Citizen of the borough','You give Nix the coil. When the sun goes down, every window in the Copper Borough shines. A door the size of a seed has your name on it.'],
@@ -131,7 +133,13 @@ export const has=(n,i)=>(n&(1<<i))!==0;
 export const count=n=>{let total=0;for(;n;n&=n-1)total++;return total;};
 export const dailySeed=(date=new Date())=>Math.floor(date.getTime()/86400000);
 export function objective(b,nodes){
-  const room=chapters[b[O.zone]], mode=b[O.mode];
+  const room=rooms[b[O.zone]], mode=b[O.mode];
+  if(room.side){
+    if(has(b[O.secrets],room.id))return 'Return to '+chapters[room.parent].name;
+    if(has(b[O.cleared],room.id))return nodes[b[O.target]]?.kind===Kind.ride?'Ride the '+nodes[b[O.target]].name.toLowerCase():'Read “'+room.note+'”';
+    const progress=b[O.progress];
+    return room.puzzle+(progress?' · '+progress+' / '+(room.id===6?2:3):'');
+  }
   if(mode===Mode.survival) return 'Survive until dawn inside a shelter';
   if(mode===Mode.expedition) return 'Unearth all three caches';
   if(mode===Mode.safari) return 'Photograph every species';

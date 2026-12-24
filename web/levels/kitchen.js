@@ -113,7 +113,7 @@ function cooler(k){
   }
   for(let i=0;i<32;i++){
     const x=k.rng(4.1,14.61)*(i%2?1:-1),z=k.rng(-26,-11),h=k.rng(1.1,5.23);
-    k.part(S.cushion,M.glass,0x92e4f0,[x,h*.3,z],[h*.91,h,h*.85],rot(k.rng(0,.3),k.rng(0,pi),0));
+    if(Math.abs(x+5.9)>4||Math.abs(z+17.61)>3.4)k.part(S.cushion,M.glass,0x92e4f0,[x,h*.3,z],[h*.91,h,h*.85],rot(k.rng(0,.3),k.rng(0,pi),0));
     k.part(S.point,M.glass,0x8edced,[x,18-h*.48,z],[1.07,h,1.07],qz(pi));
   }
   k.part(S.plane,M.tile,0xbfdfed,[0,.004,-19],[36,1,21]);
@@ -150,6 +150,6 @@ export function create(room,seed,mode){
   animal(k,B.mouse,[-10,0,16],[-5.88,0,21],1.22);
   animal(k,B.ant,[4.32,0,15],[2.54,0,12],.85);
   animal(k,B.moth,[-3,4.3,-11],[2,3.4,-17],1.51);
-  core(k,0,-14);common(k);
+  core(k,0,-14);common(k,{hatch:[-5.9,-18.42]});
   return k;
 }

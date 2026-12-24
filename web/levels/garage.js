@@ -142,7 +142,7 @@ export function create(room,seed,mode){
   animal(k,B.dog,[13.46,0,6.53],[20,.07,20.69],3.89);
   animal(k,B.ant,[-6.321,.01,-4],[-3.673,.01,-9.235],.779);
   animal(k,B.beetle,[4.167,.04,16.53],[7.53,.03,10.594],1.21);
-  core(k,-.77,-9.58);common(k);
+  core(k,-.77,-9.58);common(k,{hatch:[-19.18,-4.66,5.51,.36]});
   return k;
 }
 function collector(k){

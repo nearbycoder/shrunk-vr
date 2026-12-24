@@ -121,6 +121,7 @@ fn Node.dock(n: Node) -> math.Vec3 {
     if n.sub == 0 { return v(n.goal.x,n.home.y,-n.home.z) }
     if n.sub == 2 { return v(n.home.x,n.goal.y+0.214,0.66) }
     if n.sub == 3 { return n.goal.add(v(0.0,0.558,-3.11)) }
+    if n.sub == 8 { return n.goal.add(v(0.0,0.29,2.87)) }
     n.goal
 }
 
@@ -129,7 +130,7 @@ fn Node.seat(n: Node, scale: f32) -> math.Vec3 {
         if scale > 1.05 { return n.pos.add(v(0.0,0.52,2.45)) }
         return n.pos.add(v(0.0,2.686-1.6*scale,1.29))
     }
-    if n.sub == 2 { return n.pos.add(v(0.0,0.31,0.0)) }
+    if n.sub == 2 || n.sub == 8 { return n.pos.add(v(0.0,0.31,0.0)) }
     n.pos.add(v(0.0,0.117,0.0))
 }
 
@@ -145,8 +146,15 @@ fn Game.passenger(mut g: Game, t: f32) {
     if n.sub == 3 { n.pos.y = clip(5.0-n.pos.z,0.0,14.12)*0.34+0.56 }
     if g.duration > 0.33 {
         let seat = n.seat(g.p.scale())
-        if t < 0.17 { g.p.pos = g.start.add(seat.sub(g.start).scale(ease(t/0.17))) }
-        else if t > 0.83 { g.p.pos = seat.add(g.destination.sub(seat).scale(ease((t-0.83)/0.17))) }
+        if t < 0.17 {
+            let climb = t/0.17
+            g.p.pos = g.start.add(seat.sub(g.start).scale(ease(climb)))
+            if n.sub == 3 { g.p.pos.y = g.start.y+(seat.y-g.start.y)*ease(climb*1.83) }
+        } else if t > 0.83 {
+            let step = (t-0.83)/0.17
+            g.p.pos = seat.add(g.destination.sub(seat).scale(ease(step)))
+            if n.sub == 3 { g.p.pos.y = seat.y+(g.destination.y-seat.y)*ease((step-0.44)*1.79) }
+        }
         else { g.p.pos = seat }
     }
     if t >= 1.0 {
@@ -203,7 +211,7 @@ fn Game.rescue(mut g: Game, lost: bool) {
 
 fn Game.hurt(mut g: Game, amount: f32) {
     if g.p.calm() || g.safe || g.invuln > 0.0 || g.p.size == SIZE_HUMAN { return }
-    let hit = amount * (if g.p.geared(GEAR_SHIELD) { 0.66 - 0.135*g.p.levels[GEAR_SHIELD.to_u64()].to_f32() } else { 1.0 })
+    let hit = amount * (if has(g.p.secrets,11) { 0.79 } else { 1.0 }) * (if g.p.geared(GEAR_SHIELD) { 0.66 - 0.135*g.p.levels[GEAR_SHIELD.to_u64()].to_f32() } else { 1.0 })
     g.p.hp = std.f32.max(0.0,g.p.hp-hit)
     g.invuln = 1.65
     g.danger = 1.0
@@ -313,7 +321,8 @@ fn Game.motion(mut g: Game, dt: f32, c: [f32]) {
     let drive = g.riding != NONE
     let run = c[CONTROL_RUN] > 0.0 && g.p.stamina > 1.5 && wish.dot(wish) > 0.05
     let target = wish.scale((if drive { 10.5 } else if run { 7.6 } else { 4.5 }) * speed_scale)
-    let response = if g.tether > 0.0 { 1.2 } else if g.grounded { 15.0 } else if fly { 6.0 } else { 4.5 }
+    let ice = g.puzzle == 7 && !has(g.p.secrets,7) && !g.comfort && !g.p.geared(GEAR_CLAWS) && g.p.pos.y < 0.16
+    let response = if g.tether > 0.0 { 1.2 } else if g.grounded && ice { 3.38 } else if g.grounded { 15.0 } else if fly { 6.0 } else { 4.5 }
     let mix = clip(response * dt,0.0,1.0)
     g.vel.x += (target.x - g.vel.x)*mix
     g.vel.z += (target.z - g.vel.z)*mix
@@ -322,7 +331,7 @@ fn Game.motion(mut g: Game, dt: f32, c: [f32]) {
     if fly {
         g.vel.y = clip((2.7 + 2.0*clip(c[CONTROL_PITCH],-0.8,1.0) - g.p.pos.y)*3.0 + 4.7*c[CONTROL_GLIDE],-4.0,5.0)
     } else if g.gliding {
-        g.vel.y = std.f32.max(g.vel.y - 2.3*dt,-1.5*speed_scale)
+        g.vel.y = std.f32.max(g.vel.y - 2.3*dt,(if has(g.p.secrets,8) { -0.92 } else { -1.5 })*speed_scale)
         g.vel = g.vel.add(forward.scale(10.0*dt))
     } else {
         g.vel.y = std.f32.max(-29.0,g.vel.y-16.8*dt)
@@ -355,6 +364,8 @@ fn Game.motion(mut g: Game, dt: f32, c: [f32]) {
         g.p.pos.y = floor
     } else { g.p.pos.y = std.f32.min(50.0,trial.y) }
     g.p.distance += flat(g.p.pos.sub(old)).length()
-    let cost = if g.climbing { 18.0 } else if g.gliding { 7.0 } else if run && !drive { 9.0 } else { -12.0 }
+    let cost = if g.climbing { 18.0f32 } else if g.gliding { 7.0 } else if run && !drive { 9.0 } else { -12.0 }
+    if run && cost > 0.0 && has(g.p.secrets,9) { cost *= 0.68 }
+    if cost < 0.0 && has(g.p.secrets,7) { cost *= 1.47 }
     if !g.p.infinite() { g.p.stamina = clip(g.p.stamina - cost*dt,0.0,100.0) }
 }

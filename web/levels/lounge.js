@@ -81,13 +81,15 @@ function carpet(k){
     if(Math.abs(x)<5.53&&z<24)continue;
     const c=choose(r,[0xa94536,0xcb5939,0xdb713e,0x8e342f,0x894239]);
     const h=r(.31,2.15);
-    for(let i=0;i<4;i++){
-      k.part(S.tube,M.fabric,c,[x+i*.112,h*.4,z+Math.sin(i)*.121],[.124,h,.124],rot(r(-.315,.315),0,r(-.278,.278)),A.still,0,0,22);
+    if(Math.abs(x-17.41)<3.81&&z<17.8&&z>8.75)continue;
+    for(let i=0;i<3;i++){
+      const f=h*(.78+.24*Math.sin(j+2.733*i));
+      k.part(S.tuft,M.knit,i===0?shade(c,.84):c,[x+i*.292,f*.413,z+Math.sin(i)*.223],[f*.615,f,.662],rot(r(-.314,.314),r(0,pi),r(-.328,.328)),A.still,0,0,21);
     }
   }
   for(let i=0;i<230;i++){
     const x=r(-9,9),z=r(3,22);
-    k.part(S.tube,M.fabric,choose(r,[0xca6f46,0xac4531,0x8f4232]),[x,.045,z],[.07,r(.09,.44),.07],rot(.9,0,r(0,pi)),A.still,0,0,10);
+    k.part(S.tuft,M.knit,choose(r,[0xca6f46,0xac4531,0x8f4232]),[x,.045,z],[.242,r(.09,.354),.263],rot(.9,0,r(0,pi)),A.still,0,0,10);
   }
 }
 export function create(room,seed,mode){
@@ -121,6 +123,6 @@ export function create(room,seed,mode){
   animal(k,B.spider,[-8.38,.03,3.63],[-14.29,.03,4.18],1.04);
   animal(k,B.moth,[-3,8.1,-6],[3,8.1,-13],1.34);
   animal(k,B.ant,[-3.02,5.16,-9.16],[4.06,5.16,-13.1],1.07);
-  core(k,1.16,-10.49,5.1);common(k,{exit:[-2.04,-18.11,5.1]});
+  core(k,1.16,-10.49,5.1);common(k,{hatch:[17.26,15.93,0,.36,pi],exit:[-2.04,-18.11,5.1]});
   return k;
 }

@@ -148,6 +148,9 @@ struct Game {
     phys: bxr.phys.Physics
     radius: f32 = 30.0
     zone_count: u32 = 6
+    room_count: u32 = 6
+    progress: u32 = 0
+    secondary: f32 = 0.0
     puzzle: u32 = 0
     home: math.Vec3 = math.Vec3.ZERO
     sky: math.Vec3 = math.Vec3.ONE
@@ -244,7 +247,7 @@ fn Game.begin(mut g: Game, mode: u32, seed: u32) {
     g.cooldown = 0.0
     g.challenge = 0
     if g.p.infinite() || mode == MODE_RELAX || mode == MODE_SAFARI {
-        g.p.visited = bit(g.zone_count) - 1
+        g.p.visited = bit(g.room_count) - 1
         g.p.gear = 16383
         for i in 0..16u64 { g.p.levels[i] = 1 }
     }

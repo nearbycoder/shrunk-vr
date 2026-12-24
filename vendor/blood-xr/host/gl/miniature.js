@@ -271,6 +271,54 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
     float flush=.11*(1.-smoothstep(.023,.105,mouth))*(1.-smoothstep(.197,.313,abs(xy.x)));
     base=mix(base,base*vec3(1.07,.511,.533)+vec3(.105,.013,.018),.78*cheek+flush);
     base=mix(base,vec3(.084,.016,.012),line);
+  } else if(id==48) {
+    // Coloured glass, with two layers of mineral inclusions at different
+    // depths. Slow changing parallax keeps the flecks inside the sphere.
+    vec3 buried=motif-.19*v;
+    vec2 swirl=buried.xy+vec2(.39,-.14)*buried.z;
+    vec4 cloud=texture(u_noise,swirl*.562);
+    vec4 glint=texture(u_noise,motif.zy*1.227+.136*cloud.rg);
+    float streak=pow(.5+.5*cos(18.*swirl.y+21.*cloud.g),7.);
+    float sparkle=smoothstep(.766,.913,glint.g);
+    vec3 stone=mix(base*.378,base*1.434,cloud.g);
+    base=mix(stone,vec3(1.,.584,.156),sparkle*.946+.241*streak);
+    base+=vec3(.146,.117,.178)*(1.-edge)*cloud.b;
+  } else if(id==47){
+    // Achene and sunken rim are projected with the surface. Unlike a thin
+    // layer of separate seeds, this cannot detach or flicker at a distance.
+    highp vec2 q=v_uv*vec2(38.,18.);
+    q.x+=mod(floor(q.y),2.)*.5;
+    vec2 d=(fract(q)-.5)*vec2(1.18,.868);
+    float radius=length(d);
+    float aa=clamp(.75*fwidth(radius),.006,.16);
+    float seed=1.-smoothstep(.122-aa,.122+aa,radius);
+    float dip=1.-smoothstep(.097,.247,radius);
+    float flesh=texture(u_noise,v_uv*vec2(12.,7.)).g;
+    base*=vec3(.829+.604*flesh,.357+flesh,.517)*(.99-.32*dip);
+    base=mix(base,vec3(.959,.49,.109),seed*.976);
+    n=grainRelief(n,.032*seed-.046*dip+.007*flesh);
+    leaf=.08;
+  } else if(id==45){
+    // Opaque ice with trapped air, hairline fractures and an undulating
+    // polished top. Translucent geometry is reserved for newly formed ice.
+    vec4 field=texture(u_noise,uv*.063);
+    vec4 frost=texture(u_noise,uv*.71+field.r*.038);
+    vec4 mist=texture(u_noise,uv*.151+field.gb*.074);
+    float fault=abs(mist.g-.422);
+    float line=(1.-smoothstep(.002,.014+fwidth(fault),fault))*smoothstep(.25,.76,field.b);
+    float rime=smoothstep(.49,.795,.46*field.g+.2*frost.g+.34*mist.g);
+    float flash=smoothstep(.784,.886,frost.g)*smoothstep(.45,.62,field.g);
+    base=base*(.49+.541*mist.g+.21*field.b);
+    base=mix(base,vec3(.904,.972,1.),min(1.,.817*rime+.412*line+.747*flash));
+    n=grainRelief(n,.036*field.g+.013*mist.g+frost.b*(.002+rime*.011));
+    leaf=.17*edge;
+  } else if(id==46){
+    vec4 cushion=texture(u_noise,uv*.406);
+    vec4 tufts=texture(u_noise,uv*2.81+cushion.rg*.147);
+    float tip=smoothstep(.42,.81,.57*tufts.g+.43*cushion.g);
+    base*=vec3(.496,.597,.327)+tip*vec3(.63,.58,.16);
+    n=grainRelief(n,tufts.g*.022+cushion.g*.036);
+    leaf=.128*tip;
   } else if(id==2 || id==1 || id==17) {
     vec4 brushed=texture(u_noise,plane*vec2(.5,3.6));
     float bead=brushed.g-.5;
@@ -285,14 +333,14 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
   if(id==18 || id==9 || id==27 || id==32 || id==33){
     color+=sqrt(base)*(.29*pow(edge,2.)+.091*back)*(.19+.71*sun)*e_sun_color.rgb;
   }
-  if (id==4 || id==5 || id==1 || id==2 || id==16 || id==21 || id==22 || id==23 || id==24 || id==30 || id==36 || id==37 || id==38) {
+  if (id==48 || id==47 || id==45 || id==4 || id==5 || id==1 || id==2 || id==16 || id==21 || id==22 || id==23 || id==24 || id==30 || id==36 || id==37 || id==38) {
     vec3 ref=reflect(-v,n);
     float shine=max(0.,dot(ref,e_sun.xyz));
     float windowLight=pow(max(0.,dot(ref,vec3(-.621,.67,.41))),35.);
     float wide=pow(max(0.,dot(ref,vec3(.41,.74,.532))),14.);
     vec3 mirror=sky(ref.y,.1);
     if(textureSize(u_reflections,0).x>1){
-      float blur=id==36?3.45:id==30?2.81:id==2?2.25:id==16?3.1:id==1?2.68:id==4?.58:id==22?1.72:.24;
+      float blur=id==45?1.88:id==36?3.45:id==30?2.81:id==2?2.25:id==16?3.1:id==1?2.68:id==4?.58:id==22?1.72:.24;
       vec3 image=reflectedRoom(ref,blur);
       float fresnel=pow(edge,3.);
       if(id==5){
@@ -305,6 +353,8 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
         color=mix(color,lens*vec3(.82,1.035,1.129),.764-.45*fresnel);
         color+=image*(.064+.72*fresnel);
         color+=pow(max(0.,dot(-n,e_sun.xyz)),8.)*vec3(.27,.51,.63);
+      }else if(id==45){
+        color+=image*vec3(.101,.164,.246)*(.68+fresnel*2.4);
       }else if(id==4){
         color=mix(color,image*vec3(.87,1.03,1.16),.089+.619*fresnel);
       }else{
@@ -313,7 +363,7 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
       }
       mirror=mix(mirror,image,id==22?.212:.51);
     }
-    float film=(id==5||id==4||id==21||id==22)?1.:id==2?.54:.26;
+    float film=(id==48||id==45||id==5||id==4||id==21||id==22)?1.:id==2?.54:.26;
     color+=mirror*film*(.011+.285*edge*edge);
     color+=(vec3(1.,.865,.588)*pow(shine,96.)*3.6*sun+
       vec3(.67,.878,1.1)*windowLight+vec3(1.,.79,.37)*wide*.4)*film*(.26+.24*e_sun_color.r);
@@ -329,6 +379,7 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
       alpha=clamp(.411+.461*edge*edge+.83*windowLight+wide*.55+shine*shine*.23,.19,.95);
     }
   }
+  if(id==48)color+=base*(edge*1.914+.388);
   if(pouring){
     vec2 direction=vec2(v_uv.x,v_uv.y-t*2.306);
     vec4 flow=texture(u_noise,direction*vec2(.245,.617));

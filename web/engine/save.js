@@ -1,5 +1,5 @@
 import { Mode, Size, Layout as L, Out as O, VERSION } from '../schema.js';
-import { chapters, modes, structures, dailySeed } from '../content.js';
+import { chapters, rooms, modes, structures, dailySeed } from '../content.js';
 
 const prefix='shrunk-v1.';
 export const keyFor=mode=>prefix+'save.'+mode;
@@ -7,7 +7,7 @@ export const modeNames=Object.keys(Mode);
 export const freeStart=mode=>[Mode.creative,Mode.safari,Mode.relax,Mode.engineering,Mode.escape].includes(mode);
 export function validSave(data,mode,seed){
   if(!data||data.length!==L.saveWords||data[O.version]!==VERSION||!data.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e8))return false;
-  if(!modes[mode]||data[O.mode]!==mode||!chapters[data[O.zone]])return false;
+  if(!modes[mode]||data[O.mode]!==mode||!rooms[data[O.zone]])return false;
   const sane=(i,n)=>data[i]>=0&&data[i]<=n&&Number.isInteger(data[i]);
   if(!sane(O.seed,0xffffff)||!sane(O.size,Size.human)||!sane(O.end,7)||!sane(O.built,L.buildSlots))return false;
   if(mode===Mode.daily&&seed!==data[O.seed])return false;
@@ -15,7 +15,7 @@ export function validSave(data,mode,seed){
   for(const i of [O.spawnX,O.spawnY,O.spawnZ,O.x,O.y,O.z])if(Math.abs(data[i])>256)return false;
   for(let i=0;i<data[O.built];i++){
     const j=L.builds+i*L.buildStride;
-    if(!chapters[data[j]]||!structures[data[j+1]])return false;
+    if(!rooms[data[j]]||!structures[data[j+1]])return false;
     for(let k=2;k<=4;k++)if(Math.abs(data[j+k])>256)return false;
   }
   return true;

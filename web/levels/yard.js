@@ -8,7 +8,7 @@ import {pencil,button,bottleCap,lamp} from './construction.js';
 const greens=[0x558427,0x719c27,0x366e23,0x628621,0x90ad31,0x346e33,0x286137];
 function tuft(k,x,z,size,short=false){
   const r=k.rng;
-  const reserved=Math.hypot(x-9.54,z+10.1)<3.41||Math.hypot(x-16.99,z+17)<4.4;
+  const reserved=Math.hypot(x-9.54,z+10.1)<3.41||Math.hypot(x-17,z+14.6)<8.21;
   for(let j=0;j<(short?5:8);j++){
     const h=size*r(.47,1.16),w=h*r(.071,.18);
     const c=choose(r,greens),pos=[x+r(-.53,.53),-.08,z+r(-.53,.53)],depth=h*r(.42,1.2),q=rot(r(-.27,.36),r(0,tau),r(-.38,.38));
@@ -119,7 +119,7 @@ export function create(room,seed,mode){
   for(let i=0;i<390;i++){
     const x=(i%2?1:-1)*(2.48+moss()**2*12),z=(i%3?1:-1)*(4.88+moss()*19),size=.33+moss()*1.32;
     if(Math.hypot(x-9.71,z+10.67)<1.22)continue;
-    k.part(S.pebble,M.dirt,greens[i%greens.length],[x,-.14,z],[size*1.37,size*.66,size],qy(moss()*pi),A.still,0,0,19);
+    k.part(S.pebble,M.moss,greens[i%greens.length],[x,-.14,z],[size*1.37,size*.66,size],qy(moss()*pi),A.still,0,0,19);
     if(i%2)for(let j=0;j<4;j++)k.part(S.blade,M.grass,greens[(i+j)%greens.length],[x+.15*j,-.016,z],[.13,size*.83,.34],rot(moss(),moss()*6,moss()*1.34-.66),A.still,0,0,14);
   }
   for(let i=0;i<245;i++){
@@ -163,10 +163,25 @@ export function create(room,seed,mode){
   pencil(k,[12.1,1.09,13.04],10,1.39,rot(.18,.5,1.69));
   k.wall([12.1,.66,13.18],[7.9,1.2,1.33]);
   button(k,[13,.29,-12],2.18,0x158a98);
-  k.pebble([18,-1,-21],[16,12,13],0x844e29,M.dirt);
-  for(let j=0;j<4;j++)k.ball([13+j*2.63,1.26,-16+j*.23],[2.35,2.94,1.1],0x291a1b,M.flat);
-  tunnel(k,[14,.61,10],[16,.61,-20],1.01);
-  secret(k,[17,.61,-19]);
+  // Hollow arch, with room to walk underneath. The two routes through
+  // the colony fork here, beside a letter hidden under the roots.
+  k.pebble([18,-.4,-23],[17,12.6,8.781],0x844e29,M.dirt);
+  for(const j of [0,1,2]){
+    const x=11.27+j*5.13;
+    k.pebble([x,.46,-18.6],[4.55,7.39,6.18],0x844e29,M.dirt);
+    k.pebble([x,2.5,-18.8],[4.41,3.5,5.38],0x81913a,M.moss);
+    k.cord([[x+1.29,4.23,-18.2],[x,3.29,-16.8],[x+.611,1.83,-16.02],[x+.19,0,-15.72]],.387,0x855632,M.timber);
+  }
+  for(let j=0;j<3;j++) {
+    const x=11.27+j*5.13;
+    for(const s of [-1,1])k.cord([[x+s*.37,1.214,-16.099],[x+s*.187,2.86,-16.38],[x+s*1.226,3.71,-16.64],[x+s*2.564,4.03,-16.75]],.87,0x875730,M.timber);
+    k.wall([x,1.664,-18.382],[3.006,3.38,3.933]);
+  }
+  k.wall([16.55,1.8,-21.71],[12.03,3.67,3.8]);
+  k.pebble([16.42,4.76,-18.72],[15.75,3.627,7.018],0x785335,M.dirt);
+  k.pebble([16.04,5.93,-18.4],[12.02,2.15,5.69],0x76852a,M.moss);
+  tunnel(k,[14,.61,10],[13.81,.61,-16.98],1.01);
+  secret(k,[16.01,.82,-14.94]);
   resident(k,9.71,-11,'seed',2);lamp(k,[10.68,0,-11],1);
   if(mode===Mode.expedition){
     for(const [sx,sz] of [[1,1],[-1,1],[1,-1]]){
@@ -187,6 +202,6 @@ export function create(room,seed,mode){
   for(let j=0;j<5;j++)animal(k,B.ant,[13+j*1.8,0,-14.38],[8.1,0,-7.32],.62,j*1.5);
   for(let i=0;i<128;i++)k.bind(-3,()=>k.part(S.tube,M.glass,0xa9e5f1,[r(-24,24),18,r(-24,24)],[.017,.65,.017],qz(.104),A.rain,1.1,r(0,1),27));
   core(k,-.4,-13.31);
-  common(k);
+  common(k,{hatch:[18.93,-16.47]});
   return k;
 }

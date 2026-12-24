@@ -5,9 +5,9 @@ namespace shrunk
 const FAVOUR: u32 = 65534
 
 fn Node.selectable(n: Node) -> bool {
-    n.visible && n.kind != KIND_SOLID && n.kind != KIND_WATER && n.kind != KIND_HAZARD &&
+    n.visible && !(n.kind == KIND_LOOSE && n.state > 0.5) && n.kind != KIND_SOLID && n.kind != KIND_WATER && n.kind != KIND_HAZARD &&
     n.kind != KIND_WALL && n.kind != KIND_MOVING && n.kind != KIND_DOOR && n.kind != KIND_LASER &&
-    n.kind != KIND_UPDRAFT && n.kind != KIND_DROP && n.kind != KIND_PAD && n.kind != KIND_WAYMARK
+    n.kind != KIND_BEAM && n.kind != KIND_RECEIVER && (n.kind != KIND_UPDRAFT || (n.flags & 4) != 0) && n.kind != KIND_DROP && n.kind != KIND_PAD && n.kind != KIND_WAYMARK
 }
 
 fn Game.reachable(g: Game, n: Node) -> bool {
@@ -32,7 +32,8 @@ fn Game.select(mut g: Game) {
     let best = -100.0f32
     let focus = -100.0f32
     let goal = 100000.0f32
-    let unlocked = g.p.recovered()
+    let extra = g.p.zone >= g.zone_count
+    let unlocked = if extra { has(g.p.secrets,g.p.zone) } else { g.p.recovered() }
     let puzzle = !g.p.solved() && g.p.mode == MODE_PUZZLE
     let need_control = !unlocked && !g.p.solved()
     let ingredient = NONE
@@ -45,10 +46,12 @@ fn Game.select(mut g: Game) {
     for i in 0..g.nodes.len() {
         let n = g.nodes[i]
         if n.kind == KIND_PAD && g.held != NONE {
-            if goal > 0.1 { goal = 0.1; g.target = i.to_u32() }
+            let distance = n.pos.distance(g.p.pos)*0.0001
+            if n.state < 0.5 && goal > distance { goal = distance; g.target = i.to_u32() }
             continue
         }
         if !n.selectable() { continue }
+        if n.kind == KIND_RIDE && n.sub == 8 && !g.p.solved() && !g.p.infinite() { continue }
         if g.desk && n.kind != KIND_CRITTER && n.kind != KIND_FRIEND && n.kind != KIND_RESOURCE && n.kind != KIND_LOOSE { continue }
         let delta = n.pos.sub(g.origin)
         let d = delta.length()
@@ -79,8 +82,14 @@ fn Game.select(mut g: Game) {
         }
         if n.kind == KIND_LOOSE && g.puzzle == 2 && need_control { cost = 4.0 }
         if n.kind == KIND_CORE && !puzzle { cost = 20.0 }
+        if extra {
+            if n.kind == KIND_SECRET && g.p.solved() { cost = 20.0 }
+            if n.kind == KIND_EXIT && unlocked { cost = 1.0 }
+            if !g.p.solved() && n.kind == KIND_LOOSE && g.held == NONE && n.state < 0.5 { cost = d*0.01 }
+            if !g.p.solved() && n.kind == KIND_SCALE_PAD && g.p.system(n.sub) == 0 { cost = d*0.01 }
+        }
         if n.kind == KIND_RIDE && n.state == 0.0 && g.p.solved() && !unlocked && g.p.pos.z > n.goal.z+3.0 && n.home.z > n.goal.z { cost = 8.0 }
-        if n.kind == KIND_EXIT && n.sub == g.p.zone+1 && unlocked { cost = 1.0 }
+        if !extra && n.kind == KIND_EXIT && n.sub == g.p.zone+1 && unlocked { cost = 1.0 }
         if n.kind == KIND_FINISH && unlocked { cost = 1.0 }
         if g.p.mode == MODE_SAFARI && n.kind == KIND_CRITTER && !has(g.p.photos,n.sub) { cost = d*0.02 }
         if g.p.mode == MODE_EXPEDITION && n.kind == KIND_CACHE { cost = d*0.02 }
@@ -108,13 +117,13 @@ fn Game.select(mut g: Game) {
 }
 
 fn Game.accessible(g: Game, zone: u32, fast: bool) -> bool {
-    if zone >= g.zone_count { return false }
+    if zone >= g.room_count { return false }
     if has(g.p.visited,zone) || g.p.infinite() { return true }
-    !fast && (zone == 0 || has(g.p.cores,zone-1))
+    !fast && (zone == 0 || zone >= g.zone_count || has(g.p.cores,zone-1))
 }
 
 fn Game.visit(mut g: Game, zone: u32, fast: bool) {
-    if zone >= g.zone_count { return }
+    if zone >= g.room_count { return }
     if !g.accessible(zone,fast) {
         g.tell(MSG_LOCKED,zone)
         return
@@ -180,11 +189,28 @@ fn Game.use_node(mut g: Game, index: u32, back: bool = false) {
         KIND_RESOURCE | KIND_CACHE => g.harvest(index)
         KIND_CRITTER => g.befriend(n)
         KIND_CORE => g.collect_core(index)
-        KIND_EXIT => g.visit(n.sub,false)
+        KIND_EXIT => {
+            if n.param > 0.0 && g.p.scale() > n.param { g.tell(MSG_TIGHT); return }
+            g.visit(n.sub,false)
+            if g.next_zone != NONE && (n.flags & 8) != 0 { g.next_door = LAYOUT_BUILD_SLOTS.to_u32()+1+g.p.zone }
+        }
+        KIND_SCALE_PAD => {
+            if g.p.system(n.sub) == 1 { g.tell(MSG_POWERED); return }
+            if !g.tabletop && !near_pad(g.p.pos,n) { g.tell(MSG_ORBIT,n.param.to_u32()); return }
+            g.shift(n.param.to_u32())
+            if g.tabletop { g.nodes[index.to_u64()].time = 0.01 }
+        }
         KIND_CONTROL => g.turn(index,back)
         KIND_LOOSE => g.grab(index)
         KIND_SECRET => {
+            if g.p.zone >= g.zone_count && !g.p.solved() { g.tell(MSG_SEAL,g.p.zone); return }
             g.p.secrets |= bit(g.p.zone)
+            if g.p.zone == 10 {
+                g.p.gear |= bit(GEAR_LAMP)
+                g.p.levels[GEAR_LAMP.to_u64()] = std.num.max(1u32,g.p.levels[GEAR_LAMP.to_u64()])
+                g.p.lamp = true
+            }
+            g.pinned = NONE
             g.nodes[index.to_u64()].visible = false
             g.reward(ITEM_CHIP,2)
             g.tell(MSG_SECRET,g.p.zone)
@@ -196,11 +222,15 @@ fn Game.use_node(mut g: Game, index: u32, back: bool = false) {
             g.tell(MSG_ROUTE)
         }
         KIND_RIDE => {
-            if !g.p.solved() && !g.p.geared(GEAR_RAFT) && !g.p.infinite() { g.tell(MSG_LEVER,g.puzzle); return }
+            if !g.p.solved() && !(n.sub == 0 && g.p.geared(GEAR_RAFT)) && !g.p.infinite() { g.tell(MSG_LEVER,g.puzzle); return }
             let pier = n.home.add(v(0.0,-n.home.y,if n.home.z < n.goal.z { -2.13 } else { 2.13 }))
             g.go(if n.state == 0.0 { n.goal } else { pier },std.f32.max(0.5,n.amount),KIND_RIDE)
             g.vehicle = index
             g.tell(MSG_RIDING,20+g.p.zone)
+        }
+        KIND_UPDRAFT => {
+            g.go(n.goal,1.47,KIND_UPDRAFT)
+            g.tell(MSG_GUST)
         }
         KIND_LADDER => {
             if n.param > 0.0 && !g.p.geared(GEAR_CLAWS) && g.p.size < SIZE_INSECT { g.tell(MSG_WANT_TOOL,GEAR_CLAWS); return }
@@ -282,7 +312,7 @@ fn Game.action_now(mut g: Game, c: [f32]) {
             g.drop(false)
             for i in 0..g.nodes.len() {
                 let n = g.nodes[i]
-                if n.kind == KIND_LOOSE {
+                if n.kind == KIND_LOOSE && n.state < 0.5 {
                     g.phys.teleport(n.body,n.home,math.Quat.IDENTITY)
                     g.phys.set_velocity(n.body,math.Vec3.ZERO,math.Vec3.ZERO)
                 }

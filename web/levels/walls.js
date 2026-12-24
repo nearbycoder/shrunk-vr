@@ -18,7 +18,7 @@ function lantern(k,p,s=1){
   });
 }
 // Thimble apartments, button doors and terrariums clamped to water pipes.
-function home(k,p,scale,style=0){
+export function home(k,p,scale,style=0){
   const h=3.66+style*.49;
   k.group(p,identity,scale,()=>{
     k.rod([0,h*.5,0],3,h,copper,M.metal);
@@ -177,6 +177,6 @@ export function create(room,seed,mode){
   animal(k,B.spider,[-8.15,.04,-12.14],[-3.24,.04,-16]);
   animal(k,B.mouse,[5.24,.05,-5.65],[5,.06,-13.39],1.44);
   core(k,-1.61,-13.25);
-  common(k);
+  common(k,{hatch:[5.27,-17.92,0,.36]});
   return k;
 }

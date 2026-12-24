@@ -1,16 +1,16 @@
 import { Experience, compile } from '../bxr/core.js';
 import { Control as C, Out as O, Layout as L, Mode, Item, Act, Kind } from '../schema.js';
-import { chapters, gear, structures, dailySeed } from '../content.js';
+import { chapters, rooms, gear, structures, dailySeed } from '../content.js';
 import { flatView } from './view.js';
 import { buildParts, planParts } from '../levels/construction.js';
 
 // The bridge owns no simulation state. The same ABI is used from WebXR,
 // flat controls, browser tests, and deterministic playback in Node.
 export function campaignConfig(mode,seed,total=chapters.length,recipes=[...gear,...structures]){
-  const b=new Float32Array(3+recipes.length*L.configStride);
-  b.set([total,mode,seed]);
+  const b=new Float32Array(L.configHeader+recipes.length*L.configStride);
+  b.set([total,mode,seed,total===chapters.length?rooms.length:total]);
   recipes.forEach((r,i)=>{
-    const start=3+i*L.configStride;
+    const start=L.configHeader+i*L.configStride;
     b.set([Number(!!r.build),r.id,r.rank,r.effect],start);
     for(const [material,amount] of Object.entries(r.cost)){
       if(!(material in Item)) throw Error('Unknown material '+material);
@@ -64,13 +64,18 @@ export class Simulation {
     await this.load(zone,resume);
   }
   async load(zone,restore=false){
-    const room=chapters[zone];
+    const room=rooms[zone];
+    if(!room)throw Error('This location is missing from the campaign.');
     const {create}=await room.load();
     const next=create(room,this.state[O.seed],this.state[O.mode]);
     const entry=this.state[O.nextDoor]-1;
     if(!restore && entry>=0 && entry<this.state[O.built]){
       const k=L.builds+entry*L.buildStride;
       if(this.state[k]===zone) next.spawn=Array.from(this.state.subarray(k+2,k+5));
+    }
+    if(!restore&&entry>=L.buildSlots&&!room.side){
+      const mouth=next.nodes.find(n=>n.kind===Kind.exit&&(n.flags&8)&&n.sub===entry-L.buildSlots);
+      if(mouth){next.spawn=mouth.goal;next.yaw=mouth.angle+Math.PI}
     }
     const packet=next.packet(restore);
     this.send(3,packet);

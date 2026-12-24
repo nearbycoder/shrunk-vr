@@ -165,7 +165,7 @@ fn Game.befriend(mut g: Game, n: Node) {
     if !g.p.infinite() && !g.p.calm() { g.p.inventory[ITEM_SEED.to_u64()] -= 1 }
     g.p.seen |= bit(n.sub)
     g.p.trust[id] += 1
-    let need = if n.sub == SPECIES_LADYBUG || g.p.calm() { 1u32 } else { 2u32 }
+    let need = if n.sub == SPECIES_LADYBUG || g.p.calm() || has(g.p.secrets,6) { 1u32 } else { 2u32 }
     if g.p.trust[id] >= need {
         g.p.tamed |= bit(n.sub)
         g.p.companion = n.sub

@@ -142,13 +142,13 @@ fn Game.cooperate(mut g: Game, c: [f32]) {
     g.peer_turn = c[4]
     if !connected || g.peer.distance(g.peer_goal)>8.0 { g.peer = g.peer_goal; g.peer_yaw = g.peer_turn }
     g.peer_size = clip(c[5], 0.2, 6.0)
-    let mask = bit(g.zone_count) - 1
+    let mask = bit(g.room_count) - 1
     let old_parts = g.p.cores
     let old_repaired = g.p.cleared
     let old_notes = g.p.secrets
     let solved = g.p.solved()
     g.p.cleared |= mask & clip(c[6],0.0,65535.0).to_u32()
-    g.p.cores |= mask & clip(c[7],0.0,65535.0).to_u32()
+    g.p.cores |= (bit(g.zone_count)-1) & clip(c[7],0.0,65535.0).to_u32()
     g.p.secrets |= mask & clip(c[8],0.0,65535.0).to_u32()
     if g.p.cores != old_parts || g.p.secrets != old_notes || g.p.cleared != old_repaired {
         if g.p.solved() && !solved { g.p.set_system(3,3); g.work = 1.0 }

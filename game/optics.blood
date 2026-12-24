@@ -1,0 +1,70 @@
+/// All mirrors reflect in a horizontal plane through the lamp. Reflect the
+/// incident vector on the same plane the player sees. No solution table is
+/// consulted. Intermediate angles during a turn cast a moving beam too.
+namespace shrunk
+
+fn Game.reflectors(mut g: Game) -> bool {
+    let origin = math.Vec3.ZERO
+    let ray = math.Vec3.ZERO
+    let last = NONE
+    let lit = false
+    let path = 0u32
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        if n.kind == KIND_BEAM {
+            g.nodes[i].visible = false
+            if n.sub == 0 { origin = n.home; ray = flat(n.goal.sub(n.home)).normalize_or_zero() }
+        }
+        if n.kind == KIND_RECEIVER { g.nodes[i].state = 0.0 }
+    }
+    for line in 0..g.nodes.len() {
+        if g.nodes[line].kind != KIND_BEAM || lit { continue }
+        let pick = NONE
+        let normal = math.Vec3.ZERO
+        let distance = 74.0f32
+        // Clip against the square freezer perimeter, including nearly grazing rays.
+        for s in [-1.0f32,1.0f32] {
+            if ray.x*s > 0.00001 { distance = std.f32.min(distance,(g.radius*s-origin.x)/ray.x) }
+            if ray.z*s > 0.00001 { distance = std.f32.min(distance,(g.radius*s-origin.z)/ray.z) }
+        }
+        for j in 0..g.nodes.len() {
+            if j.to_u32() == last { continue }
+            let panel = g.nodes[j]
+            let delta = panel.pos.sub(origin)
+            if panel.kind == KIND_RECEIVER {
+                let along = delta.dot(ray)
+                if along > 0.05 && along < distance && delta.sub(ray.scale(along)).length() < panel.half.x {
+                    distance = along
+                    pick = j.to_u32()
+                }
+            } else if panel.kind == KIND_CONTROL {
+                let yaw = panel.angle + PI*panel.stride/std.f32.max(1.0,panel.amount)
+                let facing = v(std.f32.sin(yaw),0.0,std.f32.cos(yaw))
+                let dot = facing.dot(ray)
+                if dot.abs() < 0.0001 { continue }
+                let along = delta.dot(facing)/dot
+                if along <= 0.03 || along >= distance { continue }
+                if delta.sub(ray.scale(along)).length() > panel.half.x { continue }
+                distance = along
+                normal = facing
+                pick = j.to_u32()
+            }
+        }
+        g.nodes[line].visible = distance > 0.05
+        g.nodes[line].pos = origin.add(ray.scale(distance*0.5))
+        g.nodes[line].yaw = std.f32.atan2(ray.x,ray.z)
+        g.nodes[line].state = distance
+        if pick == NONE { break }
+        if g.nodes[pick.to_u64()].kind == KIND_RECEIVER {
+            g.nodes[pick.to_u64()].state = 1.0
+            lit = true
+            break
+        }
+        origin = origin.add(ray.scale(distance))
+        ray = ray.sub(normal.scale(2.0*ray.dot(normal))).normalize_or_zero()
+        last = pick
+        path |= bit(g.nodes[pick.to_u64()].sub)
+    }
+    g.progress = count(path)
+    lit
+}

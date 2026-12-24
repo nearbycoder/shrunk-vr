@@ -1,0 +1,127 @@
+namespace shrunk
+
+fn Game.fit(mut g: Game, index: u32) {
+    let n = g.nodes[index.to_u64()]
+    if g.p.system(n.sub) > 0 { g.tell(MSG_POWERED); return }
+    if g.puzzle == 8 && !g.p.infinite() {
+        let piece = if n.sub == 1 { ITEM_BUTTON } else { ITEM_STRING }
+        let id = piece.to_u64()
+        if g.p.inventory[id] == 0 { g.tell(MSG_NEED,piece,1); return }
+        g.p.inventory[id] -= 1
+    }
+    if g.puzzle == 10 && !g.tabletop && g.p.pos.y+1.75*g.p.scale() < n.pos.y-0.55 {
+        g.tell(MSG_REACH); return
+    }
+    g.p.set_system(n.sub,1)
+    g.nodes[index.to_u64()].state = 1.0
+    g.nodes[index.to_u64()].time = 0.0
+    g.tell(MSG_INSTALLED,index,g.p.system(0)+g.p.system(1)+g.p.system(2))
+    g.change()
+}
+
+// Once a seed settles, the spring catch holds it. Save the seed-to-pan
+// assignment, not the transient rigid-body identity. Either seed fits either pan.
+fn Game.weigh(mut g: Game) -> bool {
+    let occupied = 0u32
+    for i in 0..g.nodes.len() {
+        let seed = g.nodes[i]
+        if seed.kind != KIND_LOOSE || g.held == i.to_u32() { continue }
+        let slot = g.p.system(seed.tag)
+        for j in 0..g.nodes.len() {
+            let pan = g.nodes[j]
+            if pan.kind != KIND_PAD || has(occupied,pan.sub) { continue }
+            let secure = slot == pan.sub+1
+            if !secure && (slot != 0 || !near_pad(seed.pos,pan) || seed.vel.length() > 2.3) { continue }
+            let at = pan.pos.add(v(0.0,seed.half.x-0.021,0.0))
+            if seed.state == 0.0 {
+                g.phys.teleport(seed.body,at,math.Quat.IDENTITY)
+                g.phys.set_velocity(seed.body,math.Vec3.ZERO,math.Vec3.ZERO)
+            }
+            g.nodes[i].state = 1.0
+            g.nodes[i].pos = at
+            occupied |= bit(pan.sub)
+            if !secure {
+                g.p.set_system(seed.tag,pan.sub+1)
+                g.tell(MSG_WEIGHT,pan.sub,count(occupied))
+                g.change()
+            }
+            break
+        }
+    }
+    for i in 0..g.nodes.len() {
+        let pan = g.nodes[i]
+        if pan.kind != KIND_PAD { continue }
+        if (g.p.size >= SIZE_INSECT && near_pad(g.p.pos,pan)) || (g.peer_on && g.peer_size > 1.8 && near_pad(g.peer,pan)) {
+            occupied |= bit(pan.sub)
+        }
+        g.nodes[i].state = flag(has(occupied,pan.sub))
+    }
+    g.progress = count(occupied)
+    g.progress >= 2
+}
+
+fn Game.orbits(mut g: Game, dt: f32) -> bool {
+    for i in 0..g.nodes.len() {
+        let pad = g.nodes[i]
+        if pad.kind != KIND_SCALE_PAD { continue }
+        let lit = g.p.system(pad.sub) == 1
+        let correct = g.p.size == pad.param.to_u32() && near_pad(g.p.pos,pad)
+        let partner = g.peer_on && near_pad(g.peer,pad) && in_range(g.peer_size,factor(pad.param.to_u32()),0.06)
+        let active = correct || partner || (g.tabletop && pad.time > 0.0 && g.p.size == pad.param.to_u32())
+        if !lit {
+            pad.time = if active { pad.time+dt } else { 0.0 }
+            if pad.time >= 0.42 {
+                g.p.set_system(pad.sub,1)
+                g.tell(MSG_INSTALLED,i.to_u32(),g.p.system(0)+g.p.system(1)+g.p.system(2))
+                g.change()
+            }
+        }
+        pad.state = flag(g.p.system(pad.sub) == 1)
+        g.nodes[i] = pad
+    }
+    for i in 0..g.nodes.len() {
+        let orb = g.nodes[i]
+        if orb.kind != KIND_RECEIVER { continue }
+        orb.state = flag(g.p.system(orb.sub) == 1)
+        orb.yaw = orb.angle + g.p.timer*orb.amount
+        g.nodes[i] = orb
+    }
+    g.progress = g.p.system(0)+g.p.system(1)+g.p.system(2)
+    g.progress >= 3
+}
+
+// Each rail switch changes the two neighbouring signal lines as well as
+// its own. The centre signal starts lit. Presses are reversible.
+fn Game.line_signals(mut g: Game) -> bool {
+    let a = g.p.system(0)
+    let b = g.p.system(1)
+    let c = g.p.system(2)
+    let lamps = [(a+b)%2,(a+b+c+1)%2,(c+b)%2]
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        if n.kind == KIND_RECEIVER && n.sub < 3 { g.nodes[i].state = lamps[n.sub.to_u64()].to_f32() }
+    }
+    g.progress = lamps[0]+lamps[1]+lamps[2]
+    g.progress == 3
+}
+
+fn Game.discoveries(mut g: Game, dt: f32) {
+    let all = false
+    let bypass = false
+    if g.puzzle == 6 { all = g.weigh() }
+    else if g.puzzle == 7 { all = g.reflectors() }
+    else if g.puzzle == 9 { all = g.line_signals() }
+    else if g.puzzle == 11 { all = g.orbits(dt) }
+    else {
+        g.progress = g.p.system(0)+g.p.system(1)+g.p.system(2)
+        all = g.progress >= 3
+        if g.puzzle == 8 && !all && g.p.pos.y > 4.66 && g.p.pos.z < -5.3 && !g.tabletop {
+            bypass = true
+            all = true
+        }
+    }
+    if g.p.solved() { return }
+    g.strength = flag(all)
+    g.work = clip(g.work+dt*(if all { 1.74 } else { -3.2 }),0.0,1.0)
+    if g.work >= 0.999 { g.solve(if bypass { 2 } else { 1 }) }
+}

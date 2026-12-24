@@ -2,7 +2,7 @@ import { supportedModes } from '../bxr/xr/session.js';
 import { Stage } from '../engine/stage.js';
 import { preferences, startup, saveToDisk, updatePreferences, photo } from '../engine/save.js';
 import { Mode, Msg, Act, Control as C, Out as O, Size, Gear, ModeFlag as F } from '../schema.js';
-import { chapters, modes, has, sizes } from '../content.js';
+import { chapters, rooms, modes, has, sizes } from '../content.js';
 import { aimAt, flatView, clamp } from '../engine/view.js';
 import { actionFor, story, unlockText } from '../ui/guide.js';
 import { launch } from '../ui/launch.js';
@@ -16,7 +16,7 @@ const introTime=3.8;
 const prefersStill=matchMedia('(prefers-reduced-motion: reduce)');
 const mobile=matchMedia('(pointer:coarse)').matches;
 function loading(zone,mode,resuming=false){
-  const r=chapters[zone];
+  const r=rooms[zone];
   const e=$('loading');
   e.hidden=false;
   e.classList.remove('finished');

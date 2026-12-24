@@ -1,5 +1,5 @@
 import { Out as O, Mode, ModeFlag as F, Build, Act, Gear, Item, Kind as K, Layout as L, Species } from '../schema.js';
-import { chapters, sizes, modes, gear, structures, species, items, count, has, endings, repo } from '../content.js';
+import { chapters, rooms, sizes, modes, gear, structures, species, items, count, has, endings, repo } from '../content.js';
 import { toolAction, recipe, atBuild, infinite, story, task, signal, timeText, isVisible, isMount, unlockText } from '../ui/guide.js';
 import { icon } from '../ui/icons.js';
 import { favour, portrait, neighbours, FAVOUR } from '../ui/neighbours.js';
@@ -93,7 +93,11 @@ function chart(m){
       paths+='<circle cx="'+x+'" cy="'+z+'" r=".48" fill="#ffd261"/>';
     }
     if(n.kind===K.critter&&b[O.mode]===Mode.safari&&!has(b[O.photos],n.sub))sym='bug';
-    else if(n.kind===K.exit)sym='arrow';
+    else if(n.kind===K.exit){
+      if((n.flags&8)&&!sim.room.side&&!has(b[O.visited],n.sub)&&Math.hypot(x-b[O.x],z-b[O.z])>10)continue;
+      sym=n.flags&8?'compass':'arrow';
+    }else if(n.kind===K.scalePad)sym='scale';
+    else if(n.kind===K.secret&&sim.room.side&&has(b[O.cleared],b[O.zone]))sym='book';
     else if(n.kind===K.friend)sym='people';
     else if(n.kind===K.core)sym='spark';
     else if(n.kind===K.checkpoint)sym='radio';
@@ -114,8 +118,8 @@ function chart(m){
 }
 export function map(m){
   const {sim}=m.g,b=sim.state;
-  const list=chapters.map(r=>{
-    const here=r.id===b[O.zone],open=has(b[O.visited],r.id),core=has(b[O.cores],r.id);
+  const list=rooms.filter(r=>!r.side||has(b[O.visited],r.id)).map(r=>{
+    const here=r.id===b[O.zone],open=has(b[O.visited],r.id),core=has(b[r.side?O.secrets:O.cores],r.id);
     return '<button data-cmd="visit/'+r.id+'" class="waypoint" '+(open?'':'disabled')+' aria-current="'+here+'">'+
       '<img src="../art/'+r.art+'.webp" alt=""><span><b>'+r.name+'</b><small>'+(here?'You are here':open?r.place:'Not visited')+'</small></span>'+
       icon(!open?'lock':here?'compass':core?'spark':'arrow',19)+'</button>';
@@ -141,7 +145,7 @@ export function wildlife(m){
     '<div class="album" data-album="'+id+'">'+asset('animal',id)+'</div>'+
     cap([seen?'Spotted':'Not seen',isMount(id)?'Rideable':'',picture?'Photo':'',bond?'Friend':''].filter(Boolean).join(' · '))+
     '<h3>'+s.nickname+'</h3><p>'+s.description+'</p>'+
-    (!bond?'<p>Offer '+(id===Species.ladybug||[Mode.relax,Mode.safari,Mode.creative,Mode.engineering,Mode.puzzle].includes(b[O.mode])||b[L.trust+id]?'a snack':'two seeds')+' to make a friend.</p>':'')+
+    (!bond?'<p>Offer '+(id===Species.ladybug||has(b[O.secrets],6)||[Mode.relax,Mode.safari,Mode.creative,Mode.engineering,Mode.puzzle].includes(b[O.mode])||b[L.trust+id]?'a snack':'two seeds')+' to make a friend.</p>':'')+
     foot((local?button('pin/'+local.id,'Track '+s.name.toLowerCase(),'compass','primary'):
       '<span class="quiet-note">Lives in another room</span>')+
       (picture?'<button class="button compact glass" data-cmd="download-photo/'+id+'" hidden>'+icon('download',16)+'Photo</button>':''))+'</div>';
@@ -163,9 +167,9 @@ export function contact(m){
 }
 const entry=(id,name,words,action='')=>'<div class="entry-person excerpt">'+portrait(id,56)+'<div><b>'+name+'</b><p>'+words+'</p>'+action+'</div></div>';
 export function journal(m){
-  const {g}=m,b=g.b,{sim}=g,r=chapters[m.chosen.journal],mode=modes[b[O.mode]];
+  const {g}=m,b=g.b,{sim}=g,r=rooms[m.chosen.journal],mode=modes[b[O.mode]];
   const current=r.id===b[O.zone];
-  const visits=chapters.filter(room=>has(b[O.visited],room.id));
+  const visits=rooms.filter(room=>has(b[O.visited],room.id));
   const status='<div class="totals">'+[
     [O.cores,'Parts'],[O.secrets,'Notes'],[O.errands,'Favours'],[O.photos,'Photos']
   ].map(([idx,label])=>'<div><b>'+count(b[idx])+'</b><span>'+label+'</span></div>').join('')+'</div>';
@@ -179,7 +183,8 @@ export function journal(m){
   const f=neighbours[r.id]||r.neighbour,done=has(b[O.errands],r.id);
   const info=[
     entry(7,'Sol’s test log',r.intro),
-    entry(r.id===5?5:6,r.id===5?'Nix':'Pip',r.radio),
+    entry(r.id===5||r.id===11?5:6,r.id===5||r.id===11?'Nix':'Pip',r.radio),
+    r.side&&has(b[O.secrets],r.id)?card(r.reward,r.benefit,'star'):'',
     has(b[O.cores],r.id)?'<div class="entry-person excerpt">'+thumb('core',r.id)+'<div><b>'+r.core+'</b><p>'+r.story+'</p></div></div>':'',
     has(b[O.secrets],r.id)?card(r.note,r.secret,'book'):'',
     f?entry(r.id,r.friend+' · '+f.trade,done?f.keepsake+' · '+f.perk:r.favor,
@@ -213,7 +218,7 @@ export function save(m){
     (b[O.mode]===Mode.expedition?' · Seed '+b[O.seed]:''),'save')+
     foot(button('export','Export save','download','primary')+button('import','Import a save','save'))+
     '<input type="file" id="save-file" accept="application/json,.json" hidden>'+
-    (m.importing?'<div class="excerpt"><b>Replace this save?</b><p>This will overwrite your local progress in '+modes[m.importing.words[O.mode]].name+' with the imported journey in '+chapters[m.importing.words[O.zone]].place+'.</p>'+
+    (m.importing?'<div class="excerpt"><b>Replace this save?</b><p>This will overwrite your local progress in '+modes[m.importing.words[O.mode]].name+' with the imported journey in '+rooms[m.importing.words[O.zone]].place+'.</p>'+
       foot(button('accept','Use this save','check','primary')+button('save','Cancel'))+'</div>':'')+'</div>';
 }
 export function ending(m){

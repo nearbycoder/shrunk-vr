@@ -32,8 +32,8 @@ struct Scene {
 
 fn Scene.new(mut w: bxr.World) -> Scene {
     let s = Scene {}
-    for i in 0..=SHAPE_HULL { s.meshes.push(w.mesh(mesh_for(i))) }
-    for i in 0..=SURFACE_THRESHOLD { s.mats.push(w.material(material_for(i))) }
+    for i in 0..=SHAPE_HOOP { s.meshes.push(w.mesh(mesh_for(i))) }
+    for i in 0..=SURFACE_PLANET { s.mats.push(w.material(material_for(i))) }
     s
 }
 
@@ -122,24 +122,35 @@ fn environment(mut w: bxr.World, g: Game, f: bxr.input.Frame) {
     if g.p.lamp {
         w.env.lamp = bxr.Lamp {
             pos: f.head.pos.add(f.head.forward().scale(1.2))
-            reach: (8.0+2.0*g.p.levels[GEAR_LAMP.to_u64()].to_f32()) * std.f32.sqrt(g.p.scale())
+            reach: (8.0+6.0*flag(has(g.p.secrets,10))+2.0*g.p.levels[GEAR_LAMP.to_u64()].to_f32()) * std.f32.sqrt(g.p.scale())
             color: v(2.8,2.45,1.65)
         }
     }
 }
 
 fn Part.fine(a: Part) -> bool {
-    a.shape == SHAPE_GLOBE || a.shape == SHAPE_DOME || a.shape == SHAPE_REEL
+    a.shape == SHAPE_GLOBE || a.shape == SHAPE_DOME || a.shape == SHAPE_REEL ||
+    a.shape == SHAPE_SPHERE || a.shape == SHAPE_LOOP || a.shape == SHAPE_RING || a.shape == SHAPE_ROD
 }
 
 fn Part.detail(mut a: Part, mut w: bxr.World, meshes: [bxr.MeshId], distance2: f32, quality: f32) {
     if !a.fine() { return }
     let span = std.f32.max(a.size.x,std.f32.max(a.size.y,a.size.z))
-    let range = (if a.coarse { 8.0 } else { 9.0 }) * quality * span + 1.7
+    let detail = if a.shape == SHAPE_LOOP || a.shape == SHAPE_RING { 4.2 } else { 9.0 }
+    let radius = if a.shape == SHAPE_ROD { std.f32.max(a.size.x,a.size.z) } else { span }
+    let range = (if a.coarse { detail*0.9 } else { detail }) * quality * radius + 1.63
     let distant = distance2 > range*range
     if distant == a.coarse { return }
     a.coarse = distant
-    let proxy = if a.shape == SHAPE_GLOBE { SHAPE_SPHERE } else if a.shape == SHAPE_REEL { SHAPE_ROD } else { SHAPE_CAP }
+    let proxy = match a.shape {
+        SHAPE_GLOBE => SHAPE_SPHERE
+        SHAPE_REEL => SHAPE_ROD
+        SHAPE_LOOP => SHAPE_LOOP_FAR
+        SHAPE_RING => SHAPE_RING_FAR
+        SHAPE_SPHERE => SHAPE_PEBBLE
+        SHAPE_ROD => SHAPE_TUBE
+        _ => SHAPE_CAP
+    }
     let id = if distant { proxy } else { a.shape }
     w.set_mesh(a.e,meshes[id.to_u64()])
 }
@@ -203,6 +214,15 @@ fn animate(mut w: bxr.World, a: Part, time: f32, parent: math.Quat, base: math.V
         }
         MOTION_FLOAT => { p.y += 0.075*std.f32.sin(x); q = math.Quat.from_rotation_y(0.56*x).mul(q) }
         MOTION_BOB => { p.y += 0.07*std.f32.sin(x) }
+        MOTION_GUST => {
+            let t = x - std.f32.floor(x)
+            let spin = math.Quat.from_rotation_y(4.5*t+a.phase)
+            p = spin.mul_vec3(p)
+            p.y += t*height
+            w.set_scale(a.e,a.size.scale(0.044+0.95*std.f32.sin(PI*t)))
+        }
+        MOTION_RAY => { w.set_scale(a.e,v(a.size.x,state,a.size.z)) }
+        MOTION_FLARE => { p.z += state*0.5 }
         MOTION_WHEEL => {
             let turn = math.Quat.from_rotation_y(state*a.rate + a.phase)
             p = turn.mul_vec3(p)
@@ -390,6 +410,7 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             if n.kind == KIND_HAZARD || n.kind == KIND_LASER { phase = n.time }
             state = n.state
             if n.kind == KIND_RIDE {
+                if n.sub == 8 { visible = visible && (g.p.solved() || g.p.infinite()) }
                 state = n.stride
                 if n.sub == 3 {
                     let ramp = ease((4.8-at.z)/2.22)*ease((at.z+10.8)/2.37)
@@ -399,6 +420,13 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
                     at.y += 0.038*std.f32.sin(time*2.46+n.home.x)
                     turn = turn.mul(math.Quat.from_rotation_z(0.043*std.f32.sin(time*1.39+n.home.x)))
                 }
+            }
+            if n.kind == KIND_UPDRAFT { height = n.half.y*2.0+0.66 }
+            if a.motion == MOTION_LIT {
+                w.set_color(a.e,tint(if n.state > 0.5 { 0x54ffc3u32 } else { 0xff4729u32 }))
+            }
+            if a.motion == MOTION_FITTED {
+                visible = visible && (n.state > 0.5 || (a.rate > 0.0 && g.p.solved()))
             }
             if n.kind == KIND_EXIT {
                 state = n.stride

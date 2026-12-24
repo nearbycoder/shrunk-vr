@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { player } from '../player.mjs';
 import { Mode, Kind as K, Out as O, Layout as L, Act } from '../../dist/site/schema.js';
 
-for(const zone of [0,2,3])for(const comfort of [false,true]){
+for(const zone of [0,2,3,8,9])for(const comfort of [false,true]){
   test('Ride out and back in room '+zone+' with comfort '+comfort,async t=>{
     const p=await player(Mode.puzzle,zone,{comfort});
     t.after(()=>p.close());
@@ -25,7 +25,7 @@ for(const zone of [0,2,3])for(const comfort of [false,true]){
     const dock=p.at(ride);
     if(zone===2){
       assert.ok(dock[1]>ride.goal[1]&&dock[2]>.43,'The lift must clear the couch lip before the player steps off');
-    }else if(zone===3)assert.ok(dock[2]+2.7<ride.goal[2],'The landing must be behind the train');
+    }else if(zone===3||zone===9)assert.ok(dock[2]+2.7<ride.goal[2],'The landing must be behind the train');
     else assert.ok(dock[2]<-4,'The ferry must dock on the far side');
     p.use(ride).wait(comfort?.58:ride.amount+.27);
     assert.ok(Math.hypot(p.here[0]-ride.pos[0],p.here[2]-ride.pos[2])<2.4,p.note);

@@ -81,5 +81,10 @@ export function lettering(renderer){
     shape(2,6,96,88,i%2?cobalt:carmine,5);
     label(name,50,54,62,cream,82);
   });
+  for(const [i,name] of ['NIGHT MAIL','TICKET TOWN'].entries())tile(62+i,()=>{
+    shape(0,0,100,100,ochre,8);shape(1.8,6,96.4,88,i?navy:carmine,5);
+    for(const x of [5,95])circle(x,53,1.71,ochre);
+    label(name,50,55,69,cream,79,'Georgia, serif');
+  });
   renderer.setTexture(2,paper);
 }

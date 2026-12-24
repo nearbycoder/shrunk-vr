@@ -1,7 +1,7 @@
 import * as A from '../bxr/abi.js';
 import { FAVOUR, favour } from '../ui/neighbours.js';
 import { Mode, Act, Gear, Item, Out as O, Layout as L, Species, ModeFlag as F } from '../schema.js';
-import { gear, structures, sizes, chapters, items, modes, species, endings, has, count } from '../content.js';
+import { gear, structures, sizes, rooms, items, modes, species, endings, has, count } from '../content.js';
 import { task, context, statusText, recipe, toolAction, notice, signal, unlockText, infinite } from '../ui/guide.js';
 import { paths } from '../ui/icons.js';
 import { optionList, settingLabel } from './options.js';
@@ -195,11 +195,11 @@ export class Slate {
       return;
     }
     if(page==='map'){
-      chapters.forEach((room,i)=>{
+      rooms.forEach((room,i)=>{
         const seen=has(b[O.visited],i);
-        v.choice(seen?'visit/'+i:'',46+i%2*615,174+Math.floor(i/2)*146,594,122,room.name,seen?has(b[O.cores],i)?'spark':'arrow':'lock',i===r.id);
+        v.choice(seen?'visit/'+i:'',42+i%2*621,152+Math.floor(i/2)*91,602,77,seen||!room.side?room.name:'Hidden passage',seen?has(b[room.side?O.secrets:O.cores],i)?'spark':'arrow':'lock',i===r.id);
       });
-      v.prose('Choose a visited room to return to its entrance. You can also return to your local checkpoint.',54,664,1150,2);
+      v.text('Choose a visited location to return to its entrance.',52,718,26,fog);
       v.choice('camp',48,765,566,90,'Return to camp','radio');
       v.choice('track',635,765,575,90,'Track objective','compass');return;
     }
@@ -224,6 +224,12 @@ export class Slate {
       const part=has(b[O.cores],r.id);
       if(part)v.art('core',r.id,1137,490,216);
       v.prose(has(b[O.secrets],r.id)?r.secret:part?r.story:r.intro,49,464,part?921:1196,4);
+      if(r.side){
+        const read=has(b[O.secrets],r.id);
+        v.text(read?r.reward+' · '+r.benefit:r.puzzle,58,657,29,gold,700,font,'left',1190);
+        v.choice('hint',49,747,519,94,this.hint?'Read message':'Puzzle hint','puzzle',true);
+        v.choice('visit/'+r.parent,594,747,565,94,'Return to the main trail','map');return;
+      }
       v.art('portraits',r.id,95,666,86);
       v.text(r.friend+'   /   '+(has(b[O.errands],r.id)?'Favour complete':r.favor),166,666,27,gold,700,font,'left',750);
       v.choice('pin/'+FAVOUR,940,628,290,74,'Track','target');

@@ -2,7 +2,7 @@
 // Blood remains authoritative for reach, costs, physics, unlocks and outcomes.
 import { FAVOUR, favour, neighbours } from './neighbours.js';
 import { Out as O, Layout as L, Mode, Kind as K, Item, Gear, Size, Species, Build, Msg, Act } from '../schema.js';
-import { chapters, has, count, sizes, items, structures, gear, species, modes, objective } from '../content.js';
+import { chapters, rooms, has, count, sizes, items, structures, gear, species, modes, objective } from '../content.js';
 export const infinite=b=>b[O.mode]===Mode.creative||b[O.mode]===Mode.engineering;
 export const story=b=>b[O.mode]===Mode.story||b[O.mode]===Mode.coop;
 export const calm=b=>infinite(b)||[Mode.safari,Mode.relax,Mode.puzzle].includes(b[O.mode]);
@@ -19,7 +19,7 @@ export const statusText=(b,level)=>{
   if(b[O.mode]===Mode.escape)return timeText(Math.ceil(b[O.countdown]));
   if(b[O.mode]===Mode.survival)return timeText(b[O.amount])+' / 3:00';
   if(infinite(b)&&b[O.mode]===Mode.creative)return b[O.built]+' built';
-  if(b[O.mode]===Mode.relax)return count(b[O.secrets])+' / '+chapters.length+' notes';
+  if(b[O.mode]===Mode.relax)return count(b[O.secrets])+' / '+rooms.length+' notes';
   return Math.min(b[O.amount],b[O.goal])+' / '+b[O.goal];
 };
 export function recipe(b,spec){
@@ -54,7 +54,7 @@ export function toolAction(id,b){
 }
 export function context(sim,forXR=false){
   const b=sim.state,id=b[O.near],n=sim.level.nodes[id],t=b[O.targetBuild],z=b[O.zone];
-  if(b[O.held]>=0)return {text:'Drop marble',alt:'Throw',glyph:'drop'};
+  if(b[O.held]>=0)return {text:z===6?'Drop seed':'Drop marble',alt:'Throw',glyph:'drop'};
   if(b[O.riding]>=0)return {text:'Dismount',glyph:'jump'};
   if(b[O.length]>0)return {text:'Release grapple',glyph:'hook',action:Act.release};
   if(!n)return t>=0?{text:'Use '+builtBy(b,t).name,glyph:'hammer',action:Act.rideRail}:null;
@@ -64,7 +64,8 @@ export function context(sim,forXR=false){
     case K.cache:verb='Open';glyph='box';break;
     case K.loose:verb='Pick up';break;
     case K.core:verb='Recover';glyph='spark';break;
-    case K.secret:verb='Read';glyph='book';break;
+    case K.secret:verb=sim.room.side&&!has(b[O.cleared],z)?'Sealed ·':'Read';glyph='book';break;
+    case K.scalePad:verb='Calibrate';detail='Stand here at '+sizes[n.param].height;glyph='scale';break;
     case K.critter:
       label=species[n.sub].nickname;
       if(has(b[O.tamed],n.sub))verb=isMount(n.sub)&&b[O.size]<=Size.insect?'Ride':b[O.companion]===n.sub?'Dismiss':'Call';
@@ -73,6 +74,11 @@ export function context(sim,forXR=false){
     case K.control:{
       const step=phase(b,n);
       const press=z===3&&n.sub===2;
+      if(z===8||z===10){
+        const set=phase(b,n)>.5;
+        if(set)return {text:label+(z===8?' in place':' lit'),glyph:'check',disabled:true};
+        verb=z===8?'Fit':'Light';detail=z===8?(n.sub===1?'1 button':'1 string'):'';glyph=z===8?'hammer':'sun';break;
+      }
       const fixed=has(b[O.cleared],z);
       if(fixed&&t>=0)return {text:'Use '+builtBy(b,t).name,glyph:'hammer',action:Act.rideRail};
       if(fixed)return {text:label+' repaired',glyph:'spark',disabled:true};
@@ -83,12 +89,14 @@ export function context(sim,forXR=false){
       glyph=press?'jump':'rotate';break;
     }
     case K.exit:{
+      if(n.flags&8){verb=sim.room.side?'Return to':'Enter';glyph='compass';detail=n.param&&b[O.factor]>n.param?'Try a smaller size':'';break}
       const open=phase(b,n)>.5;
       verb=open?'Travel to':'Locked ·';glyph=open?'map':'lock';
       if(!open)detail='Find the '+sim.room.core.toLowerCase();break;
     }
     case K.anchor:verb='Catch';glyph='hook';break;
     case K.ride:verb='Board';glyph='arrow';break;
+    case K.updraft:verb='Ride';glyph='up';break;
     case K.ladder:verb='Climb';glyph='up';break;
     case K.passage:verb='Enter';glyph='arrow';break;
     case K.friend:
@@ -107,12 +115,17 @@ export function task(sim,pinned=-1){
     if(f)return f.ready||f.done?'Visit '+sim.room.friend:sim.room.friend+' · '+f.label+' ('+f.qty+' in pack)';
   }
   if(pinned>=0&&b[O.target]===pinned)return 'Find '+sim.level.nodes[pinned].name;
+  if(sim.room.side&&b[O.held]>=0)return 'Set a seed in an empty striped pan';
   if(b[O.held]>=0&&sim.level.nodes[b[O.target]]?.kind===K.pad)return 'Drop the marble into the striped cup';
   if(b[O.mode]===Mode.escape)return 'Recover the '+sim.room.core.toLowerCase();
   return objective(b,sim.level.nodes);
 }
 export function signal(sim){
   const b=sim.state,r=sim.room;
+  if(r.side){
+    if(has(b[O.secrets],r.id))return r.benefit;
+    return has(b[O.cleared],r.id)?r.solved:r.radio;
+  }
   if(story(b)||b[O.mode]===Mode.puzzle){
     if(has(b[O.cores],r.id))return r.story;
     return has(b[O.cleared],r.id)?r.solved:r.radio;
@@ -159,8 +172,8 @@ export function notice(sim){
     [Msg.ready]:'Parallax Engine ready',
     [Msg.move]:dial?.name+' · '+(dial?.amount===2?q?'On':'Off':q),
     [Msg.lever]:'Power up the machine first',
-    [Msg.fixed]:q===3?'Circuit repaired together':powerNames[r.id],
-    [Msg.dropped]:'Marble released',
+    [Msg.fixed]:q===3?'Repaired together':r.signal||powerNames[r.id],
+    [Msg.dropped]:r.id===6?'Seed released':'Marble released',
     [Msg.secret]:'Note found · '+r.note,
     [Msg.returning]:'Back in place',
     [Msg.aim]:'Centre a creature in your view',
@@ -186,9 +199,15 @@ export function notice(sim){
     [Msg.unlandable]:'Choose a closer landing spot',
     [Msg.noRoom]:'Find more space to build',
     [Msg.book]:'Workbench ready',
+    [Msg.gust]:'Riding the updraft',
+    [Msg.orbit]:'Calibrate at '+sizes[a]?.height,
+    [Msg.weight]:'Pan balanced · '+q+' / 2',
+    [Msg.installed]:n[a]?.name+' · '+q+' / 3',
+    [Msg.mirrored]:'Reflected · '+q+' / 3 mirrors',
+    [Msg.seal]:r.puzzle+' first',
     [Msg.scanned]:'Signal · '+n[a]?.name,
     [Msg.charge]:'Pinwheel recharging',
-    [Msg.dropOff]:'Marble held · Aim at the cup',
+    [Msg.dropOff]:r.id===6?'Seed held · Aim at a striped pan':'Marble held · Aim at the cup',
     [Msg.beacon]:'Build a partner to connect this route'
   };
   return readings[idx]||'';

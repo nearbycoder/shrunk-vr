@@ -108,15 +108,8 @@ export function cache(k,x,z,y=0){
     k.soft([0,.17,.47],[.32,.33,.148],0xffd66a,M.glow);
   });
 }
-export function secret(k,p){
-  const n=k.node(K.secret,k.room.id,p,{name:k.room.note});
-  k.bind(n,()=>{
-    k.rod(zero,.347,1.39,ivory,M.timber,qz(pi/2));
-    k.rod(zero,.38,.28,red,M.lacquer,qz(pi/2));
-    k.ball([0,0,.23],.19,brass,M.glow);
-    k.halo(zero,2.2,0xd89634);
-  });
-}
+export { letter as secret } from './hatches.js';
+import { hatch } from './hatches.js';
 export function tunnel(k,from,to,limit=1.01){
   for(const [p,q] of [[from,to],[to,from]]){
     k.node(K.passage,0,p,{name:limit<1?'Hairline passage':'Hidden passage',param:limit,goal:add(q,[0,-.61,1.34])});
@@ -127,8 +120,13 @@ export function tunnel(k,from,to,limit=1.01){
 }
 export function common(k,options={}){
   const z=k.room.id;
-  if(z>0)portal(k,z-1,-7,23,0,true);
-  if(z<chapters.length-1)portal(k,z+1,...(options.exit||[2,-23,0]));
+  if(k.room.side)hatch(k,k.room.parent,0,23,0,0,pi);
+  else {
+    if(z>0)portal(k,z-1,-7,23,0,true);
+    if(z<chapters.length-1)portal(k,z+1,...(options.exit||[2,-23,0]));
+    const h=options.hatch;
+    if(h)hatch(k,z+chapters.length,...h);
+  }
   checkpoint(k,-4.3,18.5);
   k.bind(-2,()=>k.rod(zero,.02,1,ivory));
   k.bind(-4,()=>traveller(k,true));

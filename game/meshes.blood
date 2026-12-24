@@ -91,6 +91,19 @@ fn bezel() -> bxr.geo.Mesh {
     m
 }
 
+fn berry_mesh() -> bxr.geo.Mesh {
+    let m = bxr.geo.sphere(0.5,52,36)
+    for i in 0..m.vertex_count() {
+        let p = m.position(i)
+        let slope = 0.71f32
+        let width = 0.939 + slope*p.y
+        m.set_position(i,v(p.x*width,p.y,p.z*width))
+        let up = p.y*width - slope*(p.x*p.x + p.z*p.z)
+        m.set_normal(i,v(p.x,up,p.z).normalize_or_zero())
+    }
+    m
+}
+
 fn ear_mesh() -> bxr.geo.Mesh {
     let m = bxr.geo.sphere(0.5,18,12)
     for i in 0..m.vertex_count() {
@@ -106,6 +119,9 @@ fn mesh_for(id: u32) -> bxr.geo.Mesh {
     match id {
         SHAPE_BOX => bxr.geo.cuboid(math.Vec3.ONE)
         SHAPE_ROUND => bxr.geo.soft_box(2)
+        SHAPE_HOOP => bxr.geo.torus(0.492, 0.008, 76, 8)
+        SHAPE_LOOP_FAR => bxr.geo.torus(0.473, 0.031, 12, 4)
+        SHAPE_RING_FAR => bxr.geo.torus(0.405, 0.096, 12, 4)
         SHAPE_SPHERE => bxr.geo.sphere(0.5, 16, 10)
         SHAPE_PEBBLE => bxr.geo.icosphere(0.5, 1)
         SHAPE_ROD => bxr.geo.cylinder(0.5, 1.0, 12)
@@ -126,6 +142,13 @@ fn mesh_for(id: u32) -> bxr.geo.Mesh {
         SHAPE_PETAL => pinion(true)
         SHAPE_JET => jet_mesh()
         SHAPE_HULL => hull_mesh()
+        SHAPE_BERRY => berry_mesh()
+        SHAPE_TUFT => bxr.geo.tube([
+            v(-0.18,-0.5,0.0),v(-0.184,-0.27,0.08),v(-0.16,0.041,0.134),
+            v(-0.101,0.334,0.154),v(-0.054,0.418,0.089),v(0.041,0.452,0.025),
+            v(0.128,0.39,-0.046),v(0.181,0.153,-0.087),v(0.155,-0.18,-0.045),
+            v(0.189,-0.501,0.0)
+        ],0.067,5)
         SHAPE_EAR => ear_mesh()
         SHAPE_REEL => bezel()
         _ => bxr.geo.rounded_box(math.Vec3.ONE, 0.2, 3)
@@ -179,6 +202,8 @@ fn material_for(id: u32) -> bxr.Material {
         m.opacity = 0.51
     }
     if id == SURFACE_FOLIAGE { m.flags = bxr.abi.MATF_TWO_SIDED }
+    if id == SURFACE_PLANET { m.roughness = 0.176 }
+    if id == SURFACE_ICE { m.roughness = 0.136; m.flags |= bxr.abi.MATF_ROUND }
     if id == SURFACE_MIRROR { m.metallic = 0.94; m.roughness = 0.118 }
     if id == SURFACE_ENAMEL { m.roughness = 0.28 }
     if id == SURFACE_WAX { m.roughness = 0.39 }

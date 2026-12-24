@@ -64,6 +64,8 @@ fn Game.report(g: Game, mut b: [f32]) {
     b[OUT_VELOCITY] = flat(g.vel).length()
     b[OUT_RIDING] = value(g.riding)
     b[OUT_SAVED] = g.revision.to_f32()
+    b[OUT_PROGRESS] = g.progress.to_f32()
+    b[OUT_SECONDARY] = g.secondary
     b[OUT_CHALLENGE] = g.challenge.to_f32()
     b[OUT_AMOUNT] = g.amount.to_f32()
     b[OUT_GOAL] = g.goal.to_f32()

@@ -1,5 +1,5 @@
 import { Out as O, Layout as L, Kind as K } from '../schema.js';
-import { chapters } from '../content.js';
+import { rooms } from '../content.js';
 import { icon } from '../ui/icons.js';
 import { button } from './pages.js';
 
@@ -23,7 +23,7 @@ export function description(text,type){
 }
 export function validPacket(packet){
   return Array.isArray(packet)&&packet.length===11&&packet.every(v=>Number.isFinite(v)&&Math.abs(v)<65536)&&
-    Number.isInteger(packet[0])&&!!chapters[packet[0]]&&packet[9]>=-1&&packet[9]<3&&Number.isInteger(packet[9]);
+    Number.isInteger(packet[0])&&!!rooms[packet[0]]&&packet[9]>=-1&&packet[9]<3&&Number.isInteger(packet[9]);
 }
 function ice(pc){
   if(pc.iceGatheringState==='complete')return Promise.resolve();
@@ -93,7 +93,7 @@ export class Partner {
       (!['idle','failed'].includes(s)?control('leave',this.ready?'Disconnect':'Cancel','close'):'')+'</div>';
   }
   roomName(){
-    return this.lastRoom<0?'Listening…':'Your partner is in '+chapters[this.lastRoom].place+'.';
+    return this.lastRoom<0?'Listening…':'Your partner is in '+rooms[this.lastRoom].place+'.';
   }
   bind(m){
     const local=m.panel.querySelector('#local-code');

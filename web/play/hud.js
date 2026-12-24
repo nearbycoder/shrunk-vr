@@ -54,7 +54,7 @@ export class HUD {
     const {sim}=this.g,b=sim.state;
     this.pinned=-1;
     this.actions='';this.resample=0;
-    if(!resumed||b[O.timer]<7)this.say(signal(sim),story(b)?sim.room.id===5?'Nix':'Pip':modes[b[O.mode]].name);
+    if(!resumed||b[O.timer]<7)this.say(signal(sim),story(b)?[5,11].includes(sim.room.id)?'Nix':'Pip':modes[b[O.mode]].name);
     else this.message(sim.room.place+' · Welcome back');
     this.helpTime=b[O.timer]<35?18:0;
     this.hidden=false;
@@ -68,9 +68,9 @@ export class HUD {
     if(n===Msg.scanned)this.pinned=b[O.arg];
     if(n===Msg.chat){this.messageTime=0;this.radioTime=0;return}
     if(n!==Msg.came)this.message(notice(sim),n===Msg.core?3.1:1.85,type?thumb(type,b[O.arg]):'');
-    if(n===Msg.secret)this.say(r.secret,r.note);
+    if(n===Msg.secret){this.say(r.secret,r.note);if(r.side)this.message(r.reward+' · '+r.benefit,5.8)}
     if(n===Msg.core&&story(b))this.say(r.story,'Field journal');
-    if(n===Msg.fixed)this.say(r.solved,sim.room.id===5?'Nix':'Pip');
+    if(n===Msg.fixed)this.say(r.solved,[5,11].includes(sim.room.id)?'Nix':'Pip');
     if(n===Msg.give){this.pinned=-1;this.say(favour(sim).perk,r.friend)}
     if(n===Msg.core)this.pinned=-1;
     if(n===Msg.noSeed)this.say('Seeds glint like bits of honey on the ground. Collect one, then visit again to offer it to a creature.');

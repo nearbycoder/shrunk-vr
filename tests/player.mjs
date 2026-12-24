@@ -101,6 +101,15 @@ class Player {
         this.walk(0,13.69);control(0);control(1,2);control(2);this.wait(4.14);break;
       case 4:
         this.walk(0,12.47);control(0,2);control(1);control(2,2);this.wait(1.13);break;
+      case 9:{
+        this.walk(0,13.847);control(0);control(2);this.wait(.77);break;
+      }
+      case 8:{
+        this.walk(0,16.41);
+        for(const n of this.nodes.filter(n=>n.kind===K.resource&&n.name==='String'))this.use(n);
+        this.walk(0,13.409).use(this.nodes.find(n=>n.kind===K.resource&&n.name==='Button'));
+        this.walk(0,11.626);control(0);control(1);control(2);this.wait(.82);break;
+      }
       case 5:
         this.walk(0,13.29);control(2);control(0,2);control(1);this.wait(2.56);control(2);this.wait(1.48);break;
     }

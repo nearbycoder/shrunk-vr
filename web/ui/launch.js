@@ -1,11 +1,12 @@
 import { icon } from './icons.js';
 import { Mode, Out as O } from '../schema.js';
-import { chapters, modes, count, dailySeed } from '../content.js';
+import { chapters, rooms, modes, count, dailySeed } from '../content.js';
 import { loadSave, playURL, freeStart, preferences, updatePreferences, downloadSave } from '../engine/save.js';
 
 const arts=[0,2,3,5,0,0,4,1,3,2,0];
 const options=(list,n)=>list.map(m=>'<option value="'+m.id+'"'+(m.id===n?' selected':'')+'>'+m.name+'</option>').join('');
 export function launch(dialog,mode=Mode.story,zone=0,onClose=()=>{}){
+  if(!chapters[zone])zone=rooms[zone]?.parent??0;
   const opts=preferences();
   let fresh=false, state;
   dialog.setAttribute('aria-label','Choose an adventure');
@@ -18,11 +19,11 @@ export function launch(dialog,mode=Mode.story,zone=0,onClose=()=>{}){
   const view=()=>{
     const m=modes[mode], saved=!fresh&&state;
     const here=saved?state.words[O.zone]:mode===Mode.daily?dailySeed()%chapters.length:zone;
-    const art=chapters[saved||freeStart(mode)||mode===Mode.daily?here:arts[mode]].art;
+    const art=rooms[saved||freeStart(mode)||mode===Mode.daily?here:arts[mode]].art;
     $('.brief').style.backgroundImage='url('+new URL('../art/'+art+'.webp',import.meta.url)+')';
     $('#mode-choice').value=String(mode);
     for(const b of dialog.querySelectorAll('[data-choice]'))b.setAttribute('aria-pressed',String(+b.dataset.choice===mode));
-    const track=saved?'<span class="saved-place">'+icon('save',16)+chapters[here].name+' &nbsp;·&nbsp; '+Math.floor(state.words[O.timer]/60)+' min'+
+    const track=saved?'<span class="saved-place">'+icon('save',16)+rooms[here].name+' &nbsp;·&nbsp; '+Math.floor(state.words[O.timer]/60)+' min'+
       ([Mode.story,Mode.coop,Mode.puzzle].includes(mode)?' &nbsp;·&nbsp; '+count(state.words[O.cores])+' of '+chapters.length+' parts':'')+'</span>':
       freeStart(mode)?'<label class="arrival">Start in <select id="zone-choice">'+options(chapters,zone)+'</select></label>':'';
     copy.innerHTML='<div class="small-label">'+icon(m.icon,18)+m.name+'</div><h3>'+m.goal+'</h3><p>'+m.description+'</p>'+track+
