@@ -4,7 +4,8 @@ import { model } from './animals.js';
 import { equipment, toolViews } from './tools.js';
 import { parallax } from './engine.js';
 import { structure, lamp, button } from './construction.js';
-import { pickup, control } from './props.js';
+import { sprinklerHead } from './hydraulics.js';
+import { pickup } from './props.js';
 import { chapters } from '../content.js';
 
 const studio={sky:[.29,.674,.982],horizon:[1.65,1.185,.971],ground:[.539,.387,.324],sun:[3.852,3.286,2.27],fog:320};
@@ -41,23 +42,8 @@ export function plinth(type,id=0){
   }else if(type==='puzzle'){
     theta=-.293;phi=.391;distance=12.218;xyz=[0,1.17,-2.77];
     k.spawn=[0,0,2.85];
-    const n=control(k,[0,1.24,0],0,6,2,'Sprinkler','valve');
-    k.bind(n,()=>{
-      k.bezel([0,1.034,0],.365,1.24,steelBlue);
-      k.globe([0,1.81,0],.761,red,M.lacquer);
-      for(let i=0;i<25;i++){
-        const t=i/24;
-        k.part(S.sphere,M.glass,0x37bbe5,[0,1.81+t*1.4-3.03*t*t,-1.12-t*4.745],[.155,.155,.432],qx(.287-.98*t),A.wheel,tau/6,-tau/3);
-      }
-      k.part(S.reel,M.metal,brass,[0,1.81,-.587],[.37,1.088,.37],qx(pi/2),A.wheel,tau/6,-tau/3);
-    });
-    k.rod([0,.652,-5.818],.131,1.304,ink,M.metal);
-    for(let i=0;i<6;i++){
-      const angle=i*tau/6;
-      k.soft([Math.sin(angle)*.793,1.446+Math.cos(angle)*.793,-5.818],[.444,.86,.421],0xffbc28,M.lacquer,qz(-angle));
-    }
-    k.ball([0,1.446,-5.818],.733,red,M.lacquer);
-    k.bind(-5,()=>k.ring([0,1.446,-5.818],2.91,light,M.glow,qx(pi/2),true));
+    sprinklerHead(k,[0,1.243,0]);
+    k.bind(-5,()=>k.ring([0,1.264,-6.36],2.49,light,M.glow,qx(pi/2),true));
   }
   if(type!=='puzzle' && type!=='size'){
     const live=[];
@@ -66,7 +52,6 @@ export function plinth(type,id=0){
   }
   return {level:k,xyz,theta,phi,distance,fov};
 }
-const steelBlue=0xaec0c4;
 export const roomOrbits=[
   [[-1,2.61,9.01],.081,.027,9.123],
   [[.32,5.414,-.669],.046,.058,15.21],

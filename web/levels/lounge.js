@@ -54,10 +54,24 @@ function lever(k){
     for(let i=0;i<11;i++)k.part(S.loop,M.glass,0xaaffff,[-3.37,.44+i*.47,3.57],[2.72,.48,2.52],identity,A.bob,1.41,i);
   });
   const ride=k.node(K.ride,2,[0,.48,4.35],{goal:[0,5.1,-4.45],half:[1.81,.754,1.81],amount:2.84,name:'Button lift'});
-  k.bind(ride,()=>button(k,zero,1.73,0xedbd32));
-  for(const x of [-1.67,1.67]){
-    k.line([x,0,4.35],[x,5,-4.45],.081,ivory,M.fabric);
-    k.rod([x,3.88,-4.45],.194,3.04,steel,M.metal);
+  k.bind(ride,()=>{
+    button(k,zero,1.73,0xedbd32);
+    for(const s of [-1,1]){
+      k.bezel([1.548*s,.287,0],.26,.643,brass,M.metal);
+      k.line([1.548*s,.532,-.61],[1.548*s,.532,.61],.094,ink,M.rubber);
+      for(const z of [-.61,.61])k.ring([s*1.546,.518,z],.236,brass,M.metal,qx(pi/2));
+      k.cord([[s*1.55,.452,-.887],[s*1.55,1.145,-.887],[s*1.55,1.145,.881],[s*1.55,.452,.881]],.071,0x972f27,M.enamel);
+    }
+  });
+  for(const x of [-1.55,1.55]){
+    k.line([x,.988,4.35],[x,5.84,.66],.077,ivory,M.linen);
+    k.line([x,5.84,.66],[x,5.84,-3.64],.079,ivory,M.linen);
+    k.rod([x,3.04,.66],.198,6.04,steel,M.metal);
+    for(const [z,y] of [[.66,5.813],[4.35,.976]]){
+      k.bezel([x,y,z],.553,.274,red,M.lacquer,qz(pi/2));
+      k.bezel([x,y,z],.251,.332,brass,M.metal,qz(pi/2));
+    }
+    k.rod([x,.484,4.35],.196,.973,steel,M.metal);
   }
 }
 function carpet(k){

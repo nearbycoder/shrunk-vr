@@ -168,6 +168,7 @@ struct Game {
     riding: u32 = NONE
     ride_clock: f32 = 0.0
     route: u32 = NONE
+    vehicle: u32 = NONE
     start: math.Vec3 = math.Vec3.ZERO
     destination: math.Vec3 = math.Vec3.ZERO
     duration: f32 = 0.0

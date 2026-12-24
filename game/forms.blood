@@ -1,0 +1,48 @@
+namespace shrunk
+
+/// Follow the ballistic centre line of a water jet. V is proportional to
+/// flight time. That lets the foam texture and loose drops travel together.
+fn jet_mesh() -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    for i in 0..=32u32 {
+        let t = 1.26*i.to_f32()/32.0
+        let center = v(0.0,1.48*t-3.1*t*t,-4.9*t)
+        let across = v(0.0,4.9,1.48-6.2*t).normalize_or_zero()
+        let radius = 0.117 + 0.029*t + 0.01*std.f32.sin(t*29.7)
+        for j in 0..=10u32 {
+            let u = j.to_f32()/10.0
+            let angle = u*TURN
+            let n = v(std.f32.cos(angle),0.0,0.0).add(across.scale(std.f32.sin(angle)))
+            let idx = m.vertex(center.add(n.scale(radius)),n,u,t)
+            if i == 0 || j == 0 { continue }
+            let a = idx-12
+            m.triangle(a,idx,a+1)
+            m.triangle(a,idx-1,idx)
+        }
+    }
+    m
+}
+
+/// A folded chestnut leaf traps a shallow pocket of air. Raised edges form
+/// gunwales while the tip and stem turn up out of the current.
+fn hull_mesh() -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    for i in 0..=28u32 {
+        let t = i.to_f32()/28.0
+        let arch = std.f32.max(0.0,std.f32.sin(PI*t))
+        let w = 0.014+0.48*std.f32.sqrt(arch)*(0.78+0.328*t)
+        for j in 0..=10u32 {
+            let u = j.to_f32()*0.1
+            let side = 2.0*u-1.0
+            let y = 0.124*(1.0-arch)+0.129*side*side+0.018*side*std.f32.sin(t*20.7)
+            let point = v(side*w,y,t-0.5)
+            let normal = v(-0.27*side/w,1.0,0.39*std.f32.cos(t*PI)).normalize_or_zero()
+            let idx = m.vertex(point,normal,u,t)
+            if i == 0 || j == 0 { continue }
+            let a = idx-12
+            m.triangle(a,idx,a+1)
+            m.triangle(a,idx-1,idx)
+        }
+    }
+    m
+}

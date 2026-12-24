@@ -218,6 +218,9 @@ const MOTION_FOAM: u32 = 29
 const MOTION_WAVE: u32 = 30
 const MOTION_WIND: u32 = 31
 const MOTION_SECOND: u32 = 32
+const MOTION_PADDLE: u32 = 33
+const MOTION_AXLE: u32 = 34
+const MOTION_CRANK: u32 = 35
 
 const MSG_NONE: u32 = 0
 const MSG_GOT: u32 = 1
@@ -414,6 +417,8 @@ const SHAPE_PINION: u32 = 19
 const SHAPE_EAR: u32 = 20
 const SHAPE_REEL: u32 = 21
 const SHAPE_PETAL: u32 = 22
+const SHAPE_JET: u32 = 23
+const SHAPE_HULL: u32 = 24
 
 const SIZE_MICRO: u32 = 0
 const SIZE_ANT: u32 = 1
@@ -479,3 +484,4 @@ const SURFACE_CORK: u32 = 39
 const SURFACE_FACE: u32 = 40
 const SURFACE_LINEN: u32 = 41
 const SURFACE_SKIN: u32 = 42
+const SURFACE_STREAM: u32 = 43

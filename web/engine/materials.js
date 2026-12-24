@@ -46,7 +46,7 @@ export function loadSurfaces(renderer){
   });
 }
 
-const noVolume=new Set([M.label,M.panel,M.shadow,M.dew,M.glass,M.water,M.halo,M.skybeam,M.sparkle,M.wing]);
+const noVolume=new Set([M.label,M.panel,M.shadow,M.dew,M.stream,M.glass,M.water,M.halo,M.skybeam,M.sparkle,M.wing]);
 // Each room carries a low-frequency field of reflected light and occlusion.
 // A lamp or window only needs one trilinear lookup at runtime, regardless of
 // how many bulbs can be seen. Alpha stores local occlusion, RGB stores light.

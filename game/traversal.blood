@@ -91,6 +91,7 @@ fn Game.detach(mut g: Game) {
     g.tether = 0.0
     g.duration = 0.0
     g.route = NONE
+    g.vehicle = NONE
     g.riding = NONE
     g.riding_build = false
     g.climbing = false
@@ -111,6 +112,50 @@ fn Game.go(mut g: Game, to: math.Vec3, seconds: f32, route: u32) {
     g.invuln = g.duration + 0.6
 }
 
+fn ease(t: f32) -> f32 {
+    let f = clip(t,0.0,1.0)
+    f*f*(3.0-2.0*f)
+}
+
+fn Node.dock(n: Node) -> math.Vec3 {
+    if n.sub == 0 { return v(n.goal.x,n.home.y,-n.home.z) }
+    if n.sub == 2 { return v(n.home.x,n.goal.y+0.214,0.66) }
+    if n.sub == 3 { return n.goal.add(v(0.0,0.558,-3.11)) }
+    n.goal
+}
+
+fn Node.seat(n: Node, scale: f32) -> math.Vec3 {
+    if n.sub == 3 {
+        if scale > 1.05 { return n.pos.add(v(0.0,0.52,2.45)) }
+        return n.pos.add(v(0.0,2.686-1.6*scale,1.29))
+    }
+    if n.sub == 2 { return n.pos.add(v(0.0,0.31,0.0)) }
+    n.pos.add(v(0.0,0.117,0.0))
+}
+
+// Board at the pier, travel along the authored line and step onto dry ground.
+// The vehicle is addressed explicitly. Two nearby craft never share a rider.
+fn Game.passenger(mut g: Game, t: f32) {
+    let i = g.vehicle.to_u64()
+    let n = g.nodes[i]
+    let forward = n.state < 0.5
+    let along = if g.duration <= 0.33 { flag(t >= 0.5) } else { ease((t-0.17)/0.66) }
+    n.stride = if forward { along } else { 1.0-along }
+    n.pos = n.home.add(n.dock().sub(n.home).scale(n.stride))
+    if n.sub == 3 { n.pos.y = clip(5.0-n.pos.z,0.0,14.12)*0.34+0.56 }
+    if g.duration > 0.33 {
+        let seat = n.seat(g.p.scale())
+        if t < 0.17 { g.p.pos = g.start.add(seat.sub(g.start).scale(ease(t/0.17))) }
+        else if t > 0.83 { g.p.pos = seat.add(g.destination.sub(seat).scale(ease((t-0.83)/0.17))) }
+        else { g.p.pos = seat }
+    }
+    if t >= 1.0 {
+        n.state = if forward { 1.0 } else { 0.0 }
+        n.time = 0.0
+    }
+    g.nodes[i] = n
+}
+
 fn Game.trip(mut g: Game, dt: f32) {
     g.elapsed += dt
     let t = clip(g.elapsed/g.duration, 0.0, 1.0)
@@ -123,7 +168,9 @@ fn Game.trip(mut g: Game, dt: f32) {
         g.p.pos = g.start.add(g.destination.sub(g.start).scale(eased))
         g.p.pos.y += arc*4.0*t*(1.0-t)
     }
+    if g.route == KIND_RIDE && g.vehicle.to_u64() < g.nodes.len() { g.passenger(t) }
     if g.elapsed >= g.duration {
+        g.vehicle = NONE
         g.p.distance += g.destination.distance(g.start)
         g.p.pos = g.destination
         g.duration = 0.0

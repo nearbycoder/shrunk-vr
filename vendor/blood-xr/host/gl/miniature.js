@@ -51,7 +51,8 @@ vec3 grainRelief(vec3 n, highp float height){
 vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
   highp vec3 p = miniature;
   int id = int(m_params.x - 199.5);
-  if(id==31)id=5;
+  bool pouring=id==43;
+  if(id==31||pouring)id=5;
   highp float t = e_lamp_color.a;
   float sun = gardenShade(p,n);
   float facing = clamp(dot(v,n),0.,1.);
@@ -316,6 +317,13 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
       color+=vec3(.56,.69,.8)*pow(edge,3.)+vec3(.014,.07,.054)*max(0.,-n.y);
       alpha=clamp(.411+.461*edge*edge+.83*windowLight+wide*.55+shine*shine*.23,.19,.95);
     }
+  }
+  if(pouring){
+    vec2 direction=vec2(v_uv.x,v_uv.y-t*2.306);
+    vec4 flow=texture(u_noise,direction*vec2(.245,.617));
+    float foam=smoothstep(.535,.833,flow.g+flow.b*.121);
+    color+=vec3(.032,.21,.293)*(.493+flow.b)+vec3(.438,.786,.955)*foam;
+    alpha=clamp(.426+foam*.54+edge*.62,0.,.97);
   }
   highp vec3 l=e_lamp.xyz-p;
   highp float strength=max(0.,1.-dot(l,l)*e_lamp.w);

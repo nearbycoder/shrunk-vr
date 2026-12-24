@@ -124,6 +124,8 @@ fn mesh_for(id: u32) -> bxr.geo.Mesh {
         SHAPE_DOME => cap_mesh(true)
         SHAPE_PINION => pinion(false)
         SHAPE_PETAL => pinion(true)
+        SHAPE_JET => jet_mesh()
+        SHAPE_HULL => hull_mesh()
         SHAPE_EAR => ear_mesh()
         SHAPE_REEL => bezel()
         _ => bxr.geo.rounded_box(math.Vec3.ONE, 0.2, 3)
@@ -161,6 +163,11 @@ fn material_for(id: u32) -> bxr.Material {
         m.texture = if id == SURFACE_LABEL { 2 } else { 3 }
         m.flags = bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE
         m.layer = 12
+    }
+    if id == SURFACE_STREAM {
+        m.flags = bxr.abi.MATF_BLEND
+        m.roughness = 0.16
+        m.opacity = 0.85
     }
     if id == SURFACE_DEW {
         m.flags = bxr.abi.MATF_BLEND

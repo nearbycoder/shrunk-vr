@@ -32,8 +32,8 @@ struct Scene {
 
 fn Scene.new(mut w: bxr.World) -> Scene {
     let s = Scene {}
-    for i in 0..=SHAPE_PETAL { s.meshes.push(w.mesh(mesh_for(i))) }
-    for i in 0..=SURFACE_SKIN { s.mats.push(w.material(material_for(i))) }
+    for i in 0..=SHAPE_HULL { s.meshes.push(w.mesh(mesh_for(i))) }
+    for i in 0..=SURFACE_STREAM { s.mats.push(w.material(material_for(i))) }
     s
 }
 
@@ -218,6 +218,21 @@ fn animate(mut w: bxr.World, a: Part, time: f32, parent: math.Quat, base: math.V
         MOTION_SWAY => { q = math.Quat.from_rotation_z(0.07*std.f32.sin(x)).mul(q) }
         MOTION_GAZE => { p.y += 0.045*std.f32.sin(x); p.x += 0.035*std.f32.cos(x) }
         MOTION_CURL => { p.y += 0.13*std.f32.sin(x) }
+        MOTION_PADDLE => {
+            let turn = math.Quat.from_rotation_x(-state)
+            p = turn.mul_vec3(p)
+            q = turn.mul(q)
+        }
+        MOTION_AXLE => {
+            let turn = math.Quat.from_rotation_x(-state*31.47)
+            let pivot = v(0.0,0.178,a.phase)
+            p = pivot.add(turn.mul_vec3(p.sub(pivot)))
+            q = turn.mul(q)
+        }
+        MOTION_CRANK => {
+            p.y += 0.314*std.f32.cos(state*31.47)
+            p.z -= 0.314*std.f32.sin(state*31.47)
+        }
         MOTION_FAN => {
             let turn = math.Quat.from_rotation_z(x)
             p = turn.mul_vec3(p)
@@ -249,9 +264,10 @@ fn animate(mut w: bxr.World, a: Part, time: f32, parent: math.Quat, base: math.V
         }
         MOTION_JET => {
             let raw = time*1.83+a.phase
-            let t = raw-std.f32.floor(raw)
+            let t = 1.26*(raw-std.f32.floor(raw))
             let turn = math.Quat.from_rotation_y(state*a.rate-2.0*a.rate)
             p.y += 1.48*t - 3.1*t*t
+            p.x *= 0.74+t*0.83
             p.z -= 4.9*t
             p = turn.mul_vec3(p)
             q = turn.mul(math.Quat.from_rotation_x(0.296-1.09*t))
@@ -372,6 +388,20 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             }
             if n.kind == KIND_HAZARD || n.kind == KIND_LASER { phase = n.time }
             state = n.state
+            if n.kind == KIND_RIDE {
+                state = n.stride
+                if n.sub == 3 {
+                    let ramp = ease((4.8-at.z)/2.22)*ease((at.z+10.8)/2.37)
+                    turn = turn.mul(math.Quat.from_rotation_x(ramp*0.255))
+                }
+                if n.sub == 0 {
+                    at.y += 0.038*std.f32.sin(time*2.46+n.home.x)
+                    turn = turn.mul(math.Quat.from_rotation_z(0.043*std.f32.sin(time*1.39+n.home.x)))
+                }
+            }
+            if n.kind == KIND_WAYMARK && n.flags == 16 {
+                if a.motion == MOTION_FOAM { visible = visible && n.stride > 0.24 }
+            }
             if n.kind == KIND_CONTROL {
                 state = n.stride
                 if a.motion == MOTION_PLUNGER { phase = n.time }

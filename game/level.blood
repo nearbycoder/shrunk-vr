@@ -100,6 +100,7 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
     g.riding = NONE
     g.riding_build = false
     g.route = NONE
+    g.vehicle = NONE
     g.duration = 0.0
     g.pinned = NONE
     g.tether = 0.0

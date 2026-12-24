@@ -1,6 +1,7 @@
 import {Kit,S,M,A,K,qx,qy,qz,rot,pi,tau,ink,brass,red,steel,light,ivory,leaf,identity,zero,choose,add,mul,shade} from './kit.js';
-import {supplies,common,core,anchor,control,cache,secret,tunnel,resident,pickup} from './props.js';
+import {supplies,common,core,anchor,cache,secret,tunnel,resident,pickup} from './props.js';
 import {Species as B,Mode} from '../schema.js';
+import {sprinklerHead,leafFerry} from './hydraulics.js';
 import {animal} from './animals.js';
 import {pencil,button,bottleCap,lamp} from './construction.js';
 
@@ -73,44 +74,22 @@ function house(k){
   }
 }
 function sprinkler(k){
-  const n=control(k,[-1.66,1.242,8.6],0,6,2,'Sprinkler','valve');
+  sprinklerHead(k,[-1.66,1.242,8.6]);
   const points=[];
   for(let i=0;i<=19;i++)points.push([-1.65-1.67*i,.419,7.97+1.58*Math.sin(i*.58)]);
   k.cord(points,1.16,0x319967,M.rubber);
   for(let i=0;i<5;i++)k.rod([-2.52-i*.17,.56,8.197],1.29,.126,brass,M.metal,qz(pi/2));
   k.wall([-1.66,.8,8.55],[1.51,1.67,.79]);
-  k.bind(n,()=>{
-    k.rod([0,1.01,0],.46,1.28,steel,M.metal);
-    k.rod([0,1.61,0],.69,.26,brass,M.metal);
-    k.ball([0,1.81,0],.766,red,M.lacquer);
-    const a=tau/6,phase=-a*2;
-    k.part(S.rod,M.metal,brass,[0,1.81,-.65],[.32,1.23,.32],qx(pi/2),A.wheel,a,phase);
-    k.part(S.rod,M.rubber,ink,[0,1.81,-1.17],[.45,.33,.45],qx(pi/2),A.wheel,a,phase);
-    for(let j=0;j<17;j++){
-      const u=j/17;
-      k.part(S.sphere,M.glass,0x24bce9,[0,1.81+1.48*u-3.1*u*u,-1.35-u*4.9],[.132,.133,.54],qx(.3-.96*u),A.wheel,a,phase,26);
+  // The winch carries the two towing lines past thread guides on each bank.
+  k.cord([[-.759,1.24,2.196],[-.73,.876,4.793],[-.732,.953,5.04]],.043,0xf6d1a3,M.linen);
+  for(const z of [-4.81,4.81]){
+    for(const x of [-.716,6.23]){
+      k.bezel([x,.515,z],.263,1.03,0xa66c2c,M.timber);
+      k.bezel([x,.819,z],.376,.119,brass,M.metal);
+      k.bezel([x,.98,z],.366,.105,red,M.lacquer);
     }
-  });
-  k.rod([-1.66,.776,2.36],.24,1.55,ink,M.metal);
-  k.rod([-1.66,1.36,2.36],.38,.67,steel,M.metal,qz(pi/2));
-  const rotor=k.node(K.waymark,0,[-1.66,1.36,2.36],{name:'Water wheel'});
-  k.bind(rotor,()=>{
-    for(let j=0;j<6;j++){
-      const a=tau*j/6;
-      k.part(S.round,M.lacquer,j%2?0xfeab16:0xffd25e,[.59*Math.cos(a),.59*Math.sin(a),0],[.78,.251,.58],qz(a),A.fan,.73);
-    }
-    k.ball(zero,.488,red,M.lacquer);
-  });
-}
-export function leafBoat(k,x,z,goal){
-  const n=k.node(K.ride,0,[x,.37,z],{name:'Leaf ferry',half:[1.79,.733,1.97],goal,amount:3.1});
-  k.bind(n,()=>{
-    k.ball([0,-.17,0],[3.43,.351,3.97],0x69a933,M.leaf);
-    for(const s of [-1,1])k.line([s*1.26,.081,0],[0,.011,-1.68],.081,0xb1d347);
-    k.line([0,0,-1.79],[0,.07,1.97],.088,0xbfda6a);
-    k.line([-.25,.07,1.25],[1.64,.48,-.71],.092,0xd1924b,M.timber);
-    k.soft([1.397,.44,-.454],[.39,.097,.79],0xffbd56,M.timber,qy(-.73));
-  });
+  }
+  for(const x of [-.716,6.23])k.cord([[x,.91,4.81],[x,.559,0],[x,.91,-4.81]],.052,ivory,M.linen);
 }
 function pond(k){
   k.node(K.water,0,[0,.031,0],{name:'Hose river',half:[33,.033,4.8]});
@@ -125,8 +104,8 @@ function pond(k){
     const x=r(-27,27),z=r(-4.5,4.5),d=r(.21,1.57);
     k.part(S.loop,M.glass,0x95ffed,[x,.108,z],[d,.13,d*.756],identity,A.still,0,0,21);
   }
-  leafBoat(k,1.24,4.22,[1.24,.04,-6.7]);
-  leafBoat(k,3.64,-4.47,[3.64,.04,6.6]);
+  leafFerry(k,1.24,4.22,[1.24,.04,-6.7]);
+  leafFerry(k,4.36,-4.47,[4.36,.04,6.6]);
 }
 export function create(room,seed,mode){
   const k=new Kit(room,mode===Mode.expedition||mode===Mode.daily?seed:114,mode);

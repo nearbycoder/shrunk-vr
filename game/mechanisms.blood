@@ -166,8 +166,8 @@ fn Game.machinery(mut g: Game, dt: f32) {
         // Sprinkler thrust is the dot product of nozzle and paddle directions.
         for n in g.nodes {
             if n.kind != KIND_CONTROL { continue }
-            let diff = TURN * (n.state - n.param) / n.amount
-            power = std.f32.max(0.0,std.f32.cos(diff))
+            let diff = TURN * (n.stride - n.param) / n.amount
+            power = if n.state == n.param { std.f32.max(0.0,std.f32.cos(diff)) } else { 0.0 }
         }
         time = 1.28
     } else if g.puzzle == 1 {
@@ -243,6 +243,13 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
             if n.visible && inside(g.p.pos,n.pos,n.half,g.p.scale()*0.22) && g.p.pos.y < n.pos.y+n.half.y && g.p.pos.y+1.5*g.p.scale() > n.pos.y-n.half.y {
                 g.hurt(15.0)
             }
+        } else if n.kind == KIND_WAYMARK && n.flags == 16 {
+            // Torque is supplied by the jet. The axle runs down under drag
+            // when the player turns the spout away again.
+            let force = flag(g.p.system(0) == 2)*(if g.p.solved() { 1.0 } else { g.strength })
+            n.stride += (force-n.stride)*clip(dt*3.6,0.0,1.0)
+            n.state += n.stride*dt*4.26
+            if n.state > TURN { n.state -= TURN }
         } else if n.kind == KIND_WAYMARK && g.puzzle == 5 {
             let dest = g.hoist(n.goal)
             n.pos = n.pos.add(dest.sub(n.pos).scale(std.f32.min(1.0,dt*9.0)))
@@ -260,10 +267,14 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
             n.visible = g.p.crops[g.p.crop(n.tag)] <= g.p.timer
             if n.visible { n.time += dt }
         } else if n.kind == KIND_RIDE {
-            if g.route == KIND_RIDE && g.duration > 0.0 && n.home.distance(g.start) < 6.0 {
-                n.pos = g.p.pos.add(v(0.0,-0.26,0.0))
-            } else { n.pos = n.home }
-            n.state = flag(g.p.solved())
+            // If the traveller came back another way, send the unmanned
+            // platform home once the original pier is the closer one.
+            if g.vehicle != i.to_u32() && n.state == 1.0 && (n.time > 0.0 || n.home.distance(g.p.pos) < 4.0) {
+                n.time += dt/std.f32.max(0.9,n.amount*0.7)
+                n.stride = 1.0-ease(n.time)
+                n.pos = n.home.add(n.dock().sub(n.home).scale(n.stride))
+                if n.time >= 1.0 { n.state = 0.0; n.time = 0.0; n.pos = n.home }
+            }
         } else if n.kind == KIND_UPDRAFT {
             n.visible = g.p.solved()
             if n.visible && inside(g.p.pos,n.pos,n.half,0.0) && g.p.pos.y < n.pos.y+n.half.y {
