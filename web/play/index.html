@@ -18,6 +18,13 @@
   <main id="game" aria-label="Shrunk">
     <canvas id="viewport" tabindex="0" aria-label="Adventure view. Press H for controls and Tab to open your field pack."></canvas>
     <div id="hurt"></div>
+    <section id="gate" hidden aria-labelledby="gate-title">
+      <img src="../brand/wordmark.svg" width="367" height="92" alt="Shrunk">
+      <h1 id="gate-title">Step inside</h1>
+      <p>Sit or stand somewhere comfortable with room to stretch your arms. Pip will show you the rest.</p>
+      <button class="button primary" data-do="vr"><i data-icon="headset" data-size="34"></i>Enter VR</button>
+      <div><button class="button glass compact" data-do="ar"><i data-icon="box" data-size="20"></i>Tabletop</button><button class="button glass compact" data-do="flat">Play on this screen</button></div>
+    </section>
     <div id="hud" hidden>
       <header class="bar">
         <button id="objective" data-do="journal" aria-label="Open journal">

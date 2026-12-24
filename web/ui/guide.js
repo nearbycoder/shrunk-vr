@@ -208,6 +208,8 @@ export function notice(sim){
     [Msg.scanned]:'Signal · '+n[a]?.name,
     [Msg.charge]:'Pinwheel recharging',
     [Msg.dropOff]:r.id===6?'Seed held · Aim at a striped pan':'Marble held · Aim at the cup',
+    [Msg.petted]:animal+(q?' leans in for more':' is getting used to you'),
+    [Msg.tired]:'Out of breath · Rest on a ledge',
     [Msg.beacon]:'Build a partner to connect this route'
   };
   return readings[idx]||'';

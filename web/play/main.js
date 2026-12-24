@@ -5,6 +5,7 @@ import { Mode, Msg, Act, Control as C, Out as O, Size, Gear, ModeFlag as F } fro
 import { chapters, rooms, modes, has, sizes } from '../content.js';
 import { aimAt, flatView, clamp } from '../engine/view.js';
 import { actionFor, story, unlockText } from '../ui/guide.js';
+import { FAVOUR, favour } from '../ui/neighbours.js';
 import { launch } from '../ui/launch.js';
 import { HUD } from './hud.js';
 import { Controls } from './controls.js';
@@ -106,10 +107,24 @@ class Adventure {
     this.xrSupport=support;
     for(const type of ['vr','ar'])document.querySelector('#hud [data-do="'+type+'"]').hidden=!support[type];
     if(support.vr||support.ar)this.xrModule=import('./xr.js');
+    this.greet();
   }
+  // In a headset's own browser, VR is the front door and the screen is the
+  // side entrance. Desktop players see the usual button in the corner.
+  async greet(){
+    const {vr,ar}=this.xrSupport,gate=$('gate');
+    if(!vr||this.greeted||this.immersive)return;
+    let headset=/OculusBrowser|Quest|Pico|Wolvic|Android XR/i.test(navigator.userAgent);
+    try{headset||=(await navigator.userAgentData?.getHighEntropyValues(['formFactors']))?.formFactors?.includes('XR')}catch{}
+    if(!headset||this.immersive||this.entering)return;
+    this.greeted=true;this.skip();this.paused=true;
+    gate.querySelector('[data-do="ar"]').hidden=!ar;
+    gate.hidden=false;gate.querySelector('[data-do="vr"]').focus();
+  }
+  openGate(){if(!$('gate').hidden){$('gate').hidden=true;this.paused=false;this.dirty=true}}
   async enter(type){
     if(this.busy||this.immersive||this.entering)return;
-    this.entering=true;
+    this.entering=true;this.openGate();
     this.input.unlock();
     this.audio.activate();
     try{
@@ -138,7 +153,7 @@ class Adventure {
     if(store)updatePreferences(opts);
     const preset={low:[.73,.63],balanced:[1,.87],high:[1.68,1.27]}[opts.quality];
     if(preset)[this.pixelRatio,this.lod]=preset;
-    c[C.comfort]=Number(this.immersive?opts.blink:!opts.smoothFlat||prefersStill.matches);
+    c[C.comfort]=Number(this.immersive?{free:0,gentle:1,blink:2}[opts.travel]??1:!opts.smoothFlat||prefersStill.matches);
     c[C.reach]=opts.reach;c[C.quality]=this.lod;
     c[C.safe]=Number(opts.assistance&&![Mode.survival,Mode.escape,Mode.daily].includes(this.b[O.mode]));
     c[C.arachno]=Number(!opts.spiders);
@@ -290,6 +305,7 @@ async travel(zone){
         this.audio.activate();this.settings();this.audio.play('click');break;
       case 'teleport':this.teleport();break;
       case 'vr':case 'ar':this.enter(cmd);break;
+      case 'flat':this.openGate();break;
     }
   }
   observe(){
@@ -300,7 +316,14 @@ async travel(zone){
       this.hud.notice();this.audio.notice(this.sim);
       if(b[O.notice]===Msg.image)this.shot=b[O.arg];
       if(b[O.notice]===Msg.book)this.open('gear');
-      if(b[O.notice]===Msg.chat)this.open('contact');
+      if(b[O.notice]===Msg.chat){
+        // In VR a neighbour simply says it, face to face.
+        if(this.immersive?.direct){
+          const f=favour(this.sim),done=f.done;
+          if(!done)this.hud.pinned=FAVOUR,this.sim.command(Act.pin,FAVOUR);
+          this.hud.say(done?f.memory:f.body,this.sim.room.friend,done?9:14);
+        }else this.open('contact');
+      }
       if(b[O.notice]===Msg.ready&&this.lastEnd===b[O.end])this.open(b[O.end]===F.end?'ending':'result');
       if([Msg.move,Msg.jumper,Msg.installed,Msg.weight].includes(b[O.notice]))this.partner?.sync();
       if(this.paused&&b[O.notice]!==Msg.chat)this.menu.note?.(this.hud.toast);

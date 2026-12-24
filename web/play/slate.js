@@ -8,19 +8,20 @@ import { optionList, settingLabel } from './options.js';
 import { clamp } from '../engine/view.js';
 
 const cream='#fff8e4',gold='#ffd367',fog='#becdc2',green='#12251d',tile='#20392e',dim='#849b8d',red='#e73e2e';
-const font='Manrope,sans-serif',condensed='"Barlow Condensed",sans-serif',mono='"IBM Plex Mono",monospace';
+export const font='Manrope,sans-serif',condensed='"Barlow Condensed",sans-serif',mono='"IBM Plex Mono",monospace';
 const groupNames={contact:'Neighbours',home:'Field pack',gear:'Craft',build:'Build',items:'Supplies',scale:'Scale dial',map:'Map',journal:'Journal',settings:'Comfort',help:'Controls',wildlife:'Wildlife',ending:'A choice',result:'Journey'};
 const nav=[
   ['gear','hammer'],['build','tent'],['items','pack'],['scale','ruler'],['map','map'],
   ['journal','book'],['wildlife','bug'],['settings','gear'],['help','info']
 ];
 const ss=[
-  ['Movement',['locomotion','snap','reach','height','blink','vignette','primary']],
+  ['Fit',['height','arms','reach','primary','dwell']],
+  ['Movement',['locomotion','pace','snap','travel','vignette']],
   ['Game',['spiders','assistance','guidance','labels','captions','quality','showFPS']],
-  ['Audio & aim',['sound','music','volume','dwell']]
+  ['Audio',['sound','music','volume']]
 ];
 const cached=new Map();
-class Ink {
+export class Ink {
   constructor(w,h){
     this.canvas=document.createElement('canvas');
     this.canvas.width=w;this.canvas.height=h;
@@ -175,6 +176,15 @@ export class Slate {
   }
   content(v){
     const {xr,g,page}=this,{sim}=g,b=g.b,r=sim.room,id=this.selection[page];
+    if(page==='home'&&xr.direct){
+      v.text(task(sim,g.hud.pinned),42,176,31,cream,700,font,'left',1200);
+      [['map','map','Map'],['journal','book','Journal'],['wildlife','bug','Wildlife'],['settings','gear','Comfort'],['help','info','How to play'],['lessons','leaf','Replay the tour'],
+        ['camp','radio','Back to camp'],['recenter','target','Re-centre'],['recall','rotate','Recall marble']].forEach(([name,glyph,label],i)=>
+        v.choice(name,42+i%3*414,226+Math.floor(i/3)*158,395,140,label,glyph,false,34));
+      v.choice('close',42,712,809,112,'Keep playing','arrow',true,36);
+      v.choice('exit',870,712,395,112,'Leave VR','arrowBack',false,34);
+      v.text('Press with a fingertip, or point and select. Your tools are in the pack on your back.',44,868,27,fog);return;
+    }
     if(page==='home'){
       v.text(task(sim,g.hud.pinned),42,175,30,cream,700,font,'left',1200);
       nav.forEach(([name,glyph],i)=>v.choice(name,42+i%3*414,222+Math.floor(i/3)*115,395,99,groupNames[name],glyph,false,32));
@@ -262,10 +272,11 @@ export class Slate {
         'Use Build to preview construction. Point at the board and select to place it. Use the other grip to rotate it.',
         'In the pack, move or resize the table. Creatures on my desk hides the terrain.'
       ]:[
-        'Push the left stick, aim and release to blink. Turn with the right stick. With hands, choose Blink and point.',
-        'Use the primary trigger or pinch. Hold a grip to grab. Pull down while walking into a wall with climbing claws.',
-        'A jumps or glides, B opens the pack, X takes a photo and Y fires a grapple. Pinch your other hand for the pack.',
-        'Select a tool or bring both grips together to craft. When building, use the other grip to set its angle.'
+        xr.tracked?'Pinch towards the ground, aim the arc and let go to move. Pinch in the air and slide your hand sideways to turn.':
+          (xr.g.prefs.locomotion==='smooth'?'Walk with the left stick. ':'Push the left stick, aim the arc and let go to move. ')+'Flick the right stick to turn, or push it forward to blink. A jumps, glides and hops off a ride.',
+        (xr.tracked?'Pinch':'Squeeze')+' to take hold of anything: pull in supplies, turn wheels, throw marbles, and climb ledges hand over hand.',
+        'Reach over your shoulder for your pack. Set supplies on the round pad to make things. Let go of a supply over your shoulder to stow it.',
+        'Eat a seed by bringing it to your mouth. Hold one out to a creature. Turn over your '+(xr.primary?'left':'right')+' wrist for directions and the scale dial.'
       ];
       guide.forEach((line,i)=>{v.text('0'+(i+1),55,194+i*143,36,gold,700,condensed);v.prose(line,139,194+i*143,1075,3,29,cream)});
       v.choice('settings',49,759,550,86,'Comfort settings','gear');
@@ -335,7 +346,7 @@ export class Slate {
   }
   preferences(v){
     const {g}=this,id=this.selection.settings;
-    ss.forEach(([label],i)=>v.choice('pick/'+i,40+i*411,145,390,76,label,'',i===id,27));
+    ss.forEach(([label],i)=>v.choice('pick/'+i,40+i*308,145,292,76,label,'',i===id,27));
     const controls=ss[id][1];
     controls.forEach((key,i)=>{
       const entry=optionList.find(e=>e[0]===key);
@@ -348,7 +359,7 @@ export class Slate {
         v.choice('more/'+key,1140,y,100,75,'','plus');
       }else v.choice(lock?'':'more/'+key,810,y,430,74,lock?'Unavailable':val?'On':'Off','',val&&!lock);
     });
-    if(id===0)v.choice('recenter',42,839,645,61,'Calibrate seated height','target',false,24);
+    if(id===0)v.choice('recenter',42,720,1198,96,'Sit or stand comfortably, then press here to re-centre','target',true,30);
   }
   inform(text){
     this.note=text;this.dirty=true;
@@ -405,6 +416,7 @@ export class Slate {
       case 'camp':g.cancel();g.act(Act.reset);return;
       case 'recycle':g.act(Act.recycle);return;
       case 'recenter':xr.calibrate(true);return;
+      case 'lessons':xr.lessons.restart();return;
       case 'moveTable':xr.table.reset();return;
       case 'teleport':xr.teleport=!xr.teleport;return;
       case 'exit':xr.xr.end();return;

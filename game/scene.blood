@@ -27,12 +27,14 @@ struct Scene {
     rotors: Vec<Part> = []
     plans: Vec<Part> = []
     fixed: Vec<Part> = []
+    props: Vec<Part> = []
+    frames: Vec<PropFrame> = []
     cursor: u64 = 0
 }
 
 fn Scene.new(mut w: bxr.World) -> Scene {
     let s = Scene {}
-    for i in 0..=SHAPE_HOOP { s.meshes.push(w.mesh(mesh_for(i))) }
+    for i in 0..=SHAPE_PALM { s.meshes.push(w.mesh(mesh_for(i))) }
     for i in 0..=SURFACE_PLANET { s.mats.push(w.material(material_for(i))) }
     s
 }
@@ -44,6 +46,7 @@ fn Scene.clear(mut s: Scene, mut w: bxr.World) {
     s.fixed.truncate(0)
     s.rotors.truncate(0)
     s.plans.truncate(0)
+    s.props.truncate(0)
     s.scenery.truncate(0)
     s.desk = false
     s.cursor = 0
@@ -115,6 +118,21 @@ fn environment(mut w: bxr.World, g: Game, f: bxr.input.Frame) {
     w.env.sky_ground = g.ground_color.scale(0.42 + daylight*0.58)
     w.env.sun_dir = v(-0.46,-1.0,1.65)
     w.env.sun_color = g.sun.scale(daylight*power).add(ember.scale(1.65))
+    if g.p.zone == 0 {
+        // The sun clears the eaves at noon and drops behind the garden
+        // fence in the evening. A cooler moon takes over at night.
+        let arc = std.f32.cos(TURN*(g.p.clock/420.0 - 0.1))
+        let evening = clip((0.983-daylight)*2.15,0.0,1.0)
+        let night = clip((0.41-daylight)*3.704,0.0,1.0)
+        let fade = 1.0-night
+        let azimuth = 0.46 + 3.88*arc*evening*fade - 1.34*night
+        let toward = 1.65 - 1.19*evening*fade
+        w.env.sun_dir = v(-azimuth,-1.0,toward)
+        w.env.sky_top = g.sky.scale(daylight*power*fade*(1.0-0.68*dusk)).add(v(0.009,0.014,0.049)).add(v(0.17,0.027,0.15).scale(dusk))
+        w.env.sky_horizon = g.horizon.scale(daylight*power*fade*(1.0-0.86*dusk)).add(v(2.34,0.39,0.095).scale(dusk)).add(v(0.043,0.083,0.159).scale(night))
+        w.env.sky_ground = g.ground_color.scale(0.12 + daylight*0.88)
+        w.env.sun_color = g.sun.scale(daylight*power*fade*(1.0-0.51*dusk)).add(v(3.31,0.83,0.115).scale(dusk)).add(v(0.247,0.43,0.84).scale(night))
+    }
     w.env.exposure = 1.07
     w.env.fog_start = if g.tabletop { 300.0 } else if g.p.size == SIZE_HUMAN { 480.0 } else { 6.0 }
     w.env.fog_end = if g.tabletop { 800.0 } else if g.p.size == SIZE_HUMAN { 1500.0 } else if weather { g.fog*0.75 } else { g.fog }
@@ -357,6 +375,7 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     for r in g.scene.rotors {
         w.set_rot(r.e,r.q.mul(math.Quat.from_rotation_z(time*r.rate)))
     }
+    g.scene.wear(mut w,time,g.p.scale())
     let orientation = math.Quat.from_rotation_y(g.preview_yaw)
     for i in 0..g.scene.plans.len() {
         let p = g.scene.plans[i]
@@ -396,6 +415,7 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
                 }
                 if n.state == 3.0 && a.at.y > 0.5 { visible = false }
             }
+            if n.kind == KIND_CHECKPOINT && g.guided { visible = false }
             if n.kind == KIND_FRIEND || n.kind == KIND_CHECKPOINT {
                 let person = n.kind == KIND_FRIEND
                 let head = person && a.at.y > 0.26 && a.motion != MOTION_WAVE
@@ -449,14 +469,17 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
                 }
             }
         } else if a.parent == -2 {
-            visible = g.tether > 0.0
+            visible = g.tether > 0.0 || (g.route == KIND_ANCHOR && g.duration > 0.33 && g.elapsed < g.duration*0.74)
             g.scene.parts[i].show(mut w,visible)
             if visible {
-                let start = f.head.point(v(0.31,-0.32,-0.5).scale(g.p.scale()))
+                let start = if g.embodied { g.p.pos.add(g.hand) } else { f.head.point(v(0.31,-0.32,-0.5).scale(g.p.scale())) }
                 let rope = g.pivot.sub(start)
                 w.set_pos(a.e,start.add(rope.scale(0.5)))
                 w.set_rot(a.e,math.Quat.from_rotation_arc(math.Vec3.Y,rope.normalize_or_zero()))
-                w.set_scale(a.e,v(0.035,rope.length(),0.035))
+                {
+                    let thick = if g.embodied { 0.016f32 } else { 0.035 }
+                    w.set_scale(a.e,v(thick,rope.length(),thick))
+                }
             }
             continue
         } else if a.parent == -3 { visible = g.weather == 5 && g.p.zone == 0 }
@@ -474,9 +497,10 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         } else if a.parent == -5 { visible = g.p.solved() }
         else if a.parent == -6 { visible = !g.p.solved() }
         else if a.parent == -7 {
-            visible = g.p.geared(GEAR_DRONE)
-            at = g.p.pos.add(v(1.7,2.0,0.6).scale(g.p.scale()))
-            turn = math.Quat.from_rotation_y(time)
+            visible = g.p.geared(GEAR_DRONE) && !large
+            at = g.drone
+            turn = math.Quat.from_rotation_y(g.rotor).mul(math.Quat.from_rotation_z(0.043*std.f32.sin(time*1.65)))
+            scale = clip(g.p.scale(),0.37,1.37)
         } else if a.parent == -8 || a.parent == -9 || a.parent == -10 {
             visible = if a.parent == -8 { g.riding_build } else if a.parent == -9 { g.gliding } else { g.wet > 0.0 && g.p.geared(GEAR_RAFT) }
             at = g.p.pos

@@ -1,7 +1,6 @@
-import { Kit, S, M, A, K, red, brass, ink, ivory, steel, light, pi, tau, rot, qx, qy, qz, zero, add, identity, shade } from './kit.js';
-import { Gear as G, Item, Build } from '../schema.js';
-import { pencil, button, bottleCap, structure } from './construction.js';
-import { pickup } from './props.js';
+import { S, M, A, K, red, brass, ink, ivory, steel, light, pi, tau, rot, qx, qy, qz, zero, add, identity, shade } from './kit.js';
+import { Gear as G } from '../schema.js';
+import { pencil, button, bottleCap } from './construction.js';
 const walnut=0x874529,jade=0x189985,seal=0x192129,copper=0xc97d44,ochre=0xffaf32,foam=0x97d758;
 
 function ferrule(k,p,d,h,c){
@@ -64,7 +63,7 @@ function hook(k){
   k.cord([[.345,-.918,.138],[.774,-.994,.292],[.862,-1.421,.228],[.411,-1.72,.015],[-.21,-1.291,-.076]],.063,red,M.fabric);
   k.globe([0,.672,.266],.121,light,M.glow);
 }
-function glider(k){
+function glider(k,flying=false){
   for(const s of [-1,1]){
     k.group(zero,qz(s*.247),1,()=>{
       k.part(S.blade,M.leaf,ivory,[s*.28,-.01,.192],[2.121,2.47,.342],rot(pi/2,-s*pi/2));
@@ -76,6 +75,7 @@ function glider(k){
     });
   }
   pencil(k,[0,.066,-.083],1.791,.148,qx(-pi/2),0xffbf29);
+  if(flying)return;
   k.soft([0,-.939,.01],[.692,.217,.64],red,M.lacquer);
   k.rod([0,-.844,.01],.387,.141,ink,M.rubber);
 }
@@ -141,7 +141,8 @@ function drone(k){
     k.line(zero,[x,.14,z],.183,ink,M.metal);
     k.bezel([x,.157,z],.389,.326,steel,M.metal);
     k.ring([x,.29,z],1.432,copper,M.metal,identity,true);
-    k.part(S.round,M.lacquer,ivory,[x,.303,z],[1.264,.052,.143],identity,A.spin,9,s*z);
+    k.part(S.round,M.lacquer,ivory,[x,.303,z],[1.264,.052,.143],identity,A.spin,18*s*z,s*z);
+    k.line([x*.69,-.583,z*.778],[x*.865,-.658,z*.778],.105,brass,M.metal);
     k.globe([x,.33,z],.211,0xffc142,M.glow);
     k.line([x*.451,-.156,z*.544],[x*.779,-.64,z*.778],.083,ink,M.rubber);
   }
@@ -225,3 +226,52 @@ export const toolViews=[
   [0,.266,0,5.41],[0,.219,-.447,5.31],[0,.021,0,4.899],[0,.867,0,7.087],
   [0,0,.146,4.68],[0,-.13,0,6.821],[0,.23,0,4.578],[0,0,0,4.59],[0,.21,0,4.58],[0,0,0,5.58]
 ];
+// Keep the machine the player builds, the catalogue and the actual vehicle
+// in sync. The avatar sits in the rover and hangs under the glider. Leave
+// clearance around the view when the player is physically leaning forward.
+export function fieldEquipment(k){
+  k.bind(-7,()=>k.group(zero,identity,.351,()=>{
+    drone(k);
+    for(const s of [-1,1]){
+      k.globe([s*.587,.131,.301],.139,ivory,M.glow);
+      k.line([s*.91,-.639,-.983],[s*.91,-.639,.993],.073,ink,M.rubber);
+    }
+    k.bezel([0,.366,-.036],.562,.195,brass);
+    k.globe([0,.465,-.036],[.41,.22,.41],light,M.glow);
+  }));
+  k.bind(-8,()=>k.group([0,.034,.073],qy(pi),.847,()=>{
+    rover(k);
+    k.line([0,.84,.493],[0,1.093,.697],.068,ink,M.metal);
+    k.ring([0,1.09,.708],.624,0x673923,M.rubber,qx(1.897));
+    for(const s of [-1,1]){
+      k.line([s*.286,1.087,.71],[0,1.09,.708],.053,steel,M.metal);
+      k.soft([s*.982,.908,.067],[.126,.232,1.946],brass,M.metal);
+    }
+    k.bezel([0,1.092,.709],.14,.094,red,M.lacquer,qx(1.897));
+    for(let i=0;i<5;i++)k.soft([.568-i*.288,1.219,.681],[.17,.026,.108],i===1?light:ink,i===1?M.glow:M.rubber);
+    k.shadow([0,-.039,0],3.497,3.871);
+  }));
+  k.bind(-9,()=>k.group([0,2.548,.211],identity,1.283,()=>{
+    glider(k,true);
+    for(const s of [-1,1]){
+      k.line([s*.44,-1.188,-.232],[s*1.75,.36,-.42],.028,red,M.linen);
+      k.line([s*.44,-1.188,-.232],[s*.859,.139,-.77],.017,ivory,M.linen);
+      k.bezel([s*.44,-1.16,-.232],.108,.172,brass);
+    }
+  }));
+  k.bind(-10,()=>{
+    const cord=0xffdb8d;
+    k.part(S.hull,M.foliage,0x69ae34,[0,-.148,0],[2.89,2.819,3.8]);
+    for(let i=-2;i<=2;i++)k.rod([.346*i,.032,0],.38,2.857-.228*i*i,0xc3874a,M.timber,qx(pi/2));
+    for(const s of [-1,1]){
+      k.line([-.954,.201,s*.641],[.954,.201,s*.641],.069,cord,M.linen);
+      k.line([s*1.189,.177,-.603],[s*.935,.148,.864],.095,brass,M.timber);
+      k.part(S.feather,M.foliage,0x8bae4b,[s*1.16,.158,-.49],[.459,.817,.757],qx(-1.46));
+      for(const t of [-1,1])k.bezel([s*.841,.239,t*.628],.131,.107,red,M.lacquer);
+    }
+    k.ring([0,.324,-1.186],.598,red,M.rubber);
+    k.line([-.876,.648,1.117],[-.876,1.916,1.117],.069,brass,M.timber);
+    k.part(S.leaf,M.foliage,0x9fcc38,[-.249,.34,1.143],[2.134,1.77,1.487],qz(.213));
+    k.part(S.feather,M.leaf,red,[-.869,1.86,1.117],[.396,.663,.338],qz(-1.493));
+  });
+}

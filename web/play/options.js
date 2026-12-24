@@ -12,11 +12,13 @@ const options=[
     ['captions','Radio messages','Show Pip’s tips and story updates.']
   ]],
   ['XR comfort','headset',[
-    ['locomotion','Movement','Use a thumbstick to choose a landing point or move continuously.',['teleport','smooth']],
+    ['locomotion','Movement','Walk with the left stick, or blink from place to place. Pushing the right stick forward always blinks.',['teleport','smooth']],
     ['snap','Turning','Choose a snap angle or use smooth turns.',[30,45,60,0]],
-    ['reach','Reach assistance','Increase the distance for collecting and using objects.',{min:1,max:3,step:.05,unit:'×'}],
-    ['height','Virtual eye height','Re-centre in the headset to measure a seated or standing pose.',{min:1.1,max:2.1,step:.05,unit:' m'}],
-    ['blink','Comfort travel','Skip ride, climb and grapple motion with a short fade.'],
+    ['pace','Walking speed','How fast the stick carries you.',{min:.5,max:1.5,step:.1,unit:'×'}],
+    ['height','Your height','Eye level in the garden, seated or standing. Re-centre in the headset after you change seats.',{min:.9,max:2.3,step:.05,unit:' m'}],
+    ['arms','Arm reach','Lets your hands stretch further than your arms do.',{min:1,max:2,step:.1,unit:'×'}],
+    ['reach','Grab distance','How far away you can point at something and pull it in.',{min:1,max:3,step:.1,unit:'×'}],
+    ['travel','Rides and grapple','Gentle glides at a steady pace. Free swings on the string. Blink skips the motion.',['gentle','free','blink']],
     ['vignette','Motion vignette','Darken the edges during smooth movement and falls.'],
     ['dwell','Look to select','When no hand is tracked, hold your head still on a target until the ring fills. Look away between actions.'],
     ['primary','Primary hand','Point and use with this hand.',['right','left']]
@@ -38,6 +40,7 @@ const options=[
 ];
 export const optionList=options.flatMap(([, ,content])=>content);
 export function settingLabel(key,value){
+  if(key==='locomotion')return value==='smooth'?'Walk':'Blink only';
   if(key==='snap')return value?value+'°':'Smooth';
   if(typeof value==='boolean')return value?'On':'Off';
   if(typeof value==='string')return value[0].toUpperCase()+value.slice(1);

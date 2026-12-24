@@ -10,7 +10,8 @@ const sounds=new Map([
   [Msg.swing,'hook'],[Msg.jumper,'hook'],[Msg.route,'shift'],[Msg.bond,'chime'],[Msg.give,'craft'],
   [Msg.challenge,'chime'],[Msg.dropOff,'pickup'],[Msg.scanned,'click']
 ]);
-// All sources are authored recordings. The mixer spatialises them in the
+const clampBeats=word=>Math.max(1,Math.min(3,Math.round(word.length/3)));
+// All loops and effects are authored recordings. The mixer spatialises them in the
 // same ant-scale coordinates as the game, including the tracked XR viewer.
 export class Soundscape {
   constructor(opts){
@@ -138,6 +139,49 @@ export class Soundscape {
     if(this.prefs.music&&this.audioTime>=this.nextMusic&&!this.loops.has('score')){
       this.play(room>=3||night?'borough':'theme',.24,null,'score',false);
       this.nextMusic=this.audioTime+155;
+    }
+  }
+  // Small synthesised cues for things that have no recording: Pip's chirpy
+  // clockwork voice, a bite of seed and the bell of a finished step.
+  tone(freq,at,seconds,volume,type='triangle',to=freq,out=this.master){
+    const {ctx}=this,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type;o.frequency.setValueAtTime(freq,at);o.frequency.exponentialRampToValueAtTime(Math.max(30,to),at+seconds);
+    g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(volume,at+.008);g.gain.exponentialRampToValueAtTime(.0001,at+seconds);
+    o.connect(g);g.connect(out);o.start(at);o.stop(at+seconds+.02);
+  }
+  get live(){return !!this.ctx&&this.ctx.state==='running'&&this.prefs.sound&&!this.muted}
+  chirp(text,position){
+    if(!this.live)return;
+    const {ctx}=this,p=ctx.createPanner(),start=ctx.currentTime+.03;
+    p.panningModel='HRTF';p.refDistance=3;p.rolloffFactor=.8;p.setPosition(...position);p.connect(this.master);
+    const words=text.split(/\s+/).slice(0,13);
+    let at=start;
+    for(const word of words){
+      const beats=clampBeats(word);
+      for(let i=0;i<beats;i++){
+        const code=word.charCodeAt(i*2%word.length)%17,rise=/[?]$/.test(word)?1.45:/[!]$/.test(word)?1.2:.93;
+        this.tone(640+code*31,at,.075,.085,'triangle',(640+code*31)*rise,p);
+        this.tone(1290+code*62,at,.04,.018,'square',1290*rise,p);
+        at+=.082;
+      }
+      at+=/[.,!?]$/.test(word)?.15:.042;
+    }
+    setTimeout(()=>p.disconnect(),(at-ctx.currentTime+.5)*1000);
+  }
+  ding(){
+    if(!this.live)return;
+    const t=this.ctx.currentTime;
+    [784,1175,1568].forEach((f,i)=>this.tone(f,t+i*.085,.55,.11,'sine'));
+  }
+  crunch(){
+    if(!this.live)return;
+    const {ctx}=this,t=ctx.currentTime;
+    for(let n=0;n<3;n++){
+      const size=Math.floor(ctx.sampleRate*.07),buffer=ctx.createBuffer(1,size,ctx.sampleRate),d=buffer.getChannelData(0);
+      for(let i=0;i<size;i++)d[i]=(Math.random()*2-1)*(1-i/size)**2*(i%7<3?1:.35);
+      const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+      source.buffer=buffer;filter.type='bandpass';filter.frequency.value=1500-n*240;filter.Q.value=.8;gain.gain.value=.5;
+      source.connect(filter);filter.connect(gain);gain.connect(this.master);source.start(t+n*.135);
     }
   }
   dispose(){this.ctx?.close().catch(()=>{})}

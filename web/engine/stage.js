@@ -19,7 +19,7 @@ export class Stage {
     this.canvas=canvas;this.renderer=renderer;this.sim=sim;this.options=options;
     this.transparent=false;this.hasScene=false;this.bakes=0;
     canvas.addEventListener('webglcontextrestored',()=>{
-      this.sim.buildChanged=true;renderer.printed=false;
+      this.sim.buildChanged=true;renderer.printed=false;renderer.cast=null;
       this.moving?.init();
       this.restored?.();
     });
@@ -76,7 +76,8 @@ export class Stage {
   }
   free(){
     const gl=this.renderer.gl;
-    for(const t of ['gardenDepth','surfaceMap','lightField','reflections','blackCube'])if(this.renderer[t])gl.deleteTexture(this.renderer[t]);
+    this.renderer.cast?.free();
+    for(const t of ['surfaceMap','lightField','reflections','blackCube'])if(this.renderer[t])gl.deleteTexture(this.renderer[t]);
     this.moving?.free();this.sim.free();
     this.renderer.dispose?.();
     gl.getExtension('WEBGL_lose_context')?.loseContext();

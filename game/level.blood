@@ -99,6 +99,9 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
     g.vel = math.Vec3.ZERO
     g.grounded = true
     g.held = NONE
+    g.palm = [NONE, NONE]
+    g.knob = NONE
+    g.hanging = false
     g.target = NONE
     g.focus = NONE
     g.near = NONE
@@ -109,6 +112,9 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
     g.vehicle = NONE
     g.duration = 0.0
     g.pinned = NONE
+    g.probe = NONE
+    g.drone = g.p.pos.add(v(1.69,2.14,0.78).scale(g.p.scale()))
+    g.rotor = 0.0
     g.tether = 0.0
     g.wet = 0.0
     g.blink = 0.0
@@ -133,6 +139,8 @@ pub fn shrunk_command(h: u64, code: u32, data: [f32], mut report: [f32]) {
         5 => { if data.len() >= 39 { s.game.step(data) } }
         6 => s.game.cooperate(data)
         7 => s.game.scene.project(mut s.world,data)
+        8 => s.game.scene.pose(data)
+        9 => s.game.scene.equip(mut s.world,data)
         _ => {}
     }
     s.game.report(mut report)

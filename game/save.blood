@@ -102,6 +102,9 @@ fn Game.report(g: Game, mut b: [f32]) {
     b[OUT_JOB] = flag(g.climbing)
     b[OUT_CAN_PLACE] = flag(g.can_place)
     put(mut b,OUT_PREVIEW_X,g.preview)
+    b[OUT_PALM_L] = value(g.palm[0])
+    b[OUT_PALM_R] = value(g.palm[1])
+    b[OUT_HANG] = flag(g.hanging)
     for i in 0..g.nodes.len() {
         let n = g.nodes[i]
         let j = LAYOUT_OBJECTS + i * LAYOUT_OBJECT_STRIDE

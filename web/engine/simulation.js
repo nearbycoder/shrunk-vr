@@ -99,6 +99,17 @@ export class Simulation {
     this.controls[C.turn]=0;
     this.send(7,id<0?[]:planParts(id));
   }
+  // Rigid frames for gloves, carried things and the field tray. They change
+  // every frame, so their block of shared memory is reused.
+  pose(frames){
+    const {x}=this,e=x.e;
+    this.framePtr||=e.blood_alloc(L.propSlots*L.propStride*4,16);
+    this.refresh();
+    new Float32Array(e.memory.buffer,this.framePtr,frames.length).set(frames);
+    e.shrunk_command(x.h,8,this.framePtr,frames.length,this.reportPtr,L.words);
+    this.refresh();
+  }
+  equip(first,count,parts){this.send(9,[first,count,...parts])}
   target(i=this.state[O.target]){
     if(i<0||i>=this.level.nodes.length)return null;
     const index=L.objects+L.objectStride*i;
@@ -141,7 +152,9 @@ export class Simulation {
   save(){return Array.from(this.state.subarray(0,L.saveWords))}
   free(){
     const e=this.x.e;
-    e.blood_free(this.reportPtr,L.words*4);e.blood_free(this.commandPtr,256);this.x.free();
+    e.blood_free(this.reportPtr,L.words*4);e.blood_free(this.commandPtr,256);
+    if(this.framePtr)e.blood_free(this.framePtr,L.propSlots*L.propStride*4);
+    this.x.free();
   }
 }
 export { validSave } from './save.js';

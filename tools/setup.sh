@@ -10,7 +10,7 @@ case "$(uname -sm)" in
 esac
 export PATH="$PWD/.work/blood:/opt/homebrew/opt/lld/bin:$HOME/.blood/bin:$PATH"
 if ! command -v clang >/dev/null || ! command -v wasm-ld >/dev/null; then
-  echo 'Install clang 19+ and lld (wasm-ld) first. See README.md.' >&2
+  echo 'Install clang 19+ and lld (wasm-ld) first. See CONTRIBUTING.md.' >&2
   exit 1
 fi
 if ! blood --version 2>/dev/null | grep -q 'blood 0\.0\.19 '; then

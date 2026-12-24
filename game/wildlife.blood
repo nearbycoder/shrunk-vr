@@ -120,6 +120,16 @@ fn Game.wildlife(mut g: Game, i: u64, dt: f32) {
             if flight { y += 1.1 }
         }
     }
+    // Seen through a headset, a creature inside your face is no fun at all.
+    if g.embodied && !flight && n.state != 1.0 {
+        let gap = flat(n.pos.sub(g.p.pos))
+        let near = gap.length() - n.half.x
+        let away = gap.normalize_or_zero()
+        let toward = -wanted.dot(away)
+        // Curious ones stop at arm's length and wait to be stroked.
+        if near < 1.7 && toward > 0.0 { wanted = wanted.add(away.scale(toward)) }
+        if near < 0.42 { wanted = away.scale(std.f32.max(0.7,speed*0.8)) }
+    }
     n.vel = n.vel.add(wanted.sub(n.vel).scale(clip(dt*4.3,0.0,1.0)))
     n.pos = n.pos.add(n.vel.scale(dt))
     n.pos.y += (y-n.pos.y)*clip(dt*6.0,0.0,1.0)
@@ -225,6 +235,5 @@ fn Game.photo(mut g: Game) {
 }
 
 fn Game.sunlight(g: Game) -> f32 {
-    if g.p.mode == MODE_RELAX && g.p.system(3) == 0 { return 0.92 }
     0.14 + 0.86*clip(0.35 + 0.85*std.f32.sin(TURN*(g.p.clock/420.0 - 0.1)),0.0,1.0)
 }

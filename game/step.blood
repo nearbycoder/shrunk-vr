@@ -77,7 +77,9 @@ fn Game.step(mut g: Game, c: [f32]) {
     if g.next_zone != NONE { return }
     let dt = if c[CONTROL_PAUSE] > 0.0 { 0.0f32 } else { clip(c[CONTROL_DT],0.0,0.067) }
     g.tabletop = c[CONTROL_XR] >= 2.0
+    g.embodied = c[CONTROL_XR] == 1.0
     g.desk = c[CONTROL_XR] == 3.0
+    g.hands(dt,c)
     if dt > 0.0 && c[CONTROL_XR] == 1.0 { g.room_step(c[CONTROL_POS_X],c[CONTROL_POS_Z]) }
     if dt > 0.0 && g.peer_on {
         let blend = clip(dt*16.0,0.0,1.0)
@@ -88,6 +90,9 @@ fn Game.step(mut g: Game, c: [f32]) {
     g.safe = c[CONTROL_SAFE] > 0.0 || (g.desk && g.p.mode != MODE_SURVIVAL && g.p.mode != MODE_DAILY && g.p.mode != MODE_ESCAPE)
     g.arachno = c[CONTROL_ARACHNO] > 0.0
     g.comfort = c[CONTROL_COMFORT] > 0.0
+    // Comfort 1 in a headset keeps rides in view at a steady pace, 2 skips them.
+    g.gentle = g.embodied && c[CONTROL_COMFORT] < 1.5
+    if g.embodied && (g.tether > 0.0 || g.route == KIND_ANCHOR) { g.hand = xyz(c,CONTROL_HAND_X).sub(g.p.pos) }
     g.quality = clip(c[CONTROL_QUALITY],0.4,1.5)
     g.p.yaw = c[CONTROL_YAW]
     g.origin = xyz(c,CONTROL_AIM_X)
@@ -125,6 +130,7 @@ fn Game.step(mut g: Game, c: [f32]) {
             g.motion(step,c)
             g.conditions(step)
         }
+        if g.p.geared(GEAR_DRONE) && g.p.size != SIZE_HUMAN { g.fly_drone(dt) }
         g.goals()
     }
     g.select()
@@ -199,4 +205,26 @@ fn Game.cooperate(mut g: Game, c: [f32]) {
         if g.nodes[i].kind == KIND_CORE { g.nodes[i].visible = !g.p.recovered() }
         if g.nodes[i].kind == KIND_SECRET { g.nodes[i].visible = !has(g.p.secrets,g.p.zone) }
     }
+}
+/// Follow the signal to a requested supply. The scout hovers clear of the
+/// supply and returns when a player takes it or changes the tracked task.
+fn Game.fly_drone(mut g: Game, dt: f32) {
+    let t = g.p.timer
+    let s = g.p.scale()
+    let target = g.p.pos.add(v(1.94+0.31*std.f32.sin(t*0.641),2.04,0.79+0.49*std.f32.cos(t*0.724)).scale(s))
+    if g.pinned == g.probe && g.probe.to_u64() < g.nodes.len() {
+        let site = g.nodes[g.probe.to_u64()]
+        if site.visible {
+            target = site.pos.add(v(0.67,site.half.y+1.39,0.37))
+        } else { g.probe = NONE }
+    }
+    target.y += s*(0.12*std.f32.cos(t*2.1)+0.047*std.f32.cos(t*4.55))
+    let delta = target.sub(g.drone)
+    let d = delta.length()
+    let lift = clip(d-0.95,0.0,2.5)
+    target.y += lift
+    g.drone = g.drone.add(target.sub(g.drone).scale(clip(dt*std.f32.min(4.88,13.0/std.f32.max(0.01,d)),0.0,1.0)))
+    let look = g.p.pos.sub(g.drone)
+    let angle = std.f32.atan2(look.x,look.z) - g.rotor
+    g.rotor += std.f32.atan2(std.f32.sin(angle),std.f32.cos(angle))*clip(dt*4.5,0.0,1.0)
 }

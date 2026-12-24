@@ -95,13 +95,15 @@ export const defaults={
   sound:true,music:true,volume:75,spiders:true,assistance:false,
   guidance:true,labels:true,captions:true,showFPS:false,quality:'auto',
   reach:1.35,sensitivity:1,invert:false,fov:72,
-  snap:30,locomotion:'teleport',height:1.6,blink:true,vignette:true,
+  snap:30,locomotion:'smooth',pace:1,arms:1,height:1.6,travel:'gentle',vignette:true,
   primary:'right',dwell:false,smoothFlat:true,touch:'auto'
 };
 export function preferences(){
   const result={...defaults};
   try{
     const raw=JSON.parse(localStorage.getItem(prefix+'preferences')||'{}');
+    // Blinking used to be the default. Walking arrived together with its speed.
+    if(raw.pace===undefined)delete raw.locomotion;
     for(const [k,v] of Object.entries(defaults))if(typeof raw[k]===typeof v){
       if(typeof v==='number'&&(!Number.isFinite(raw[k])||raw[k]<0||raw[k]>180))continue;
       if(typeof v==='string'&&!/^[a-z]+$/.test(raw[k]))continue;
@@ -112,6 +114,16 @@ export function preferences(){
 }
 export function updatePreferences(opts){
   try{localStorage.setItem(prefix+'preferences',JSON.stringify(opts))}catch{}
+}
+// Which moves have already been taught in the headset.
+export function learned(){
+  try{const raw=JSON.parse(localStorage.getItem(prefix+'lessons')||'{}');return raw&&typeof raw==='object'?raw:{}}catch{return {}}
+}
+export function learn(id){
+  try{localStorage.setItem(prefix+'lessons',JSON.stringify({...learned(),[id]:true}))}catch{}
+}
+export function forget(id){
+  try{const all=learned();delete all[id];localStorage.setItem(prefix+'lessons',JSON.stringify(all))}catch{}
 }
 export function download(blob,name){
   const link=document.createElement('a');

@@ -56,6 +56,7 @@ export class Controls {
       g.do(b.dataset.do);
       if(g.active)canvas.focus({preventScroll:true});
     };
+    $('gate').onclick=e=>{const b=e.target.closest('[data-do]');if(b)g.do(b.dataset.do)};
     $('curtain').onclick=()=>g.skip();
   }
   pref(){

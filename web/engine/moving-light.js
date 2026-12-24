@@ -1,8 +1,10 @@
+import { ENV_SUN_DIR } from '../bxr/abi.js';
 import { Out as O, Control as C } from '../schema.js';
 
 // One instanced draw, shared by both eyes. Each moving part can interpolate
 // between a box and an ellipsoid without allocating another mesh or material.
 const vertex=`#version 300 es
+uniform vec2 slope;
 layout(location=0) in vec3 cube;
 layout(location=1) in vec3 at;
 layout(location=2) in vec4 q;
@@ -10,7 +12,7 @@ layout(location=3) in vec4 shape;
 void main(){
   vec3 a=mix(cube,normalize(cube),shape.w)*shape.xyz*.487;
   vec3 w=at+a+2.*cross(q.xyz,cross(q.xyz,a)+q.w*a);
-  gl_Position=vec4((w.xz+w.y*vec2(-.46,1.65))/39.,.75-w.y/32.,1.);
+  gl_Position=vec4((w.xz+w.y*slope)/39.,.75-w.y/32.,1.);
 }`;
 const fragment=`#version 300 es
 precision mediump float;
@@ -34,7 +36,7 @@ export class MovingLight {
     this.sim=sim;this.renderer=renderer;
     this.ptr=sim.x.e.blood_alloc(limit*4,16);
     sim.refresh();
-    this.size=size;this.last=-100;
+    this.size=size;this.last=-100;this.date=-100;
     this.init();
   }
   init(){
@@ -61,6 +63,7 @@ export class MovingLight {
       gl.attachShader(this.program,shader);gl.deleteShader(shader);
     }
     gl.linkProgram(this.program);
+    this.slope=gl.getUniformLocation(this.program,'slope');
     if(!gl.getProgramParameter(this.program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(this.program));
     this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);
     [this.positions,this.list,this.ids]=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer()];
@@ -82,6 +85,16 @@ export class MovingLight {
   }
   draw(force=false){
     const {x,state:b,controls:c}=this.sim,gl=this.renderer.gl;
+    const a=this.renderer.sunCast??=new Float32Array([-.46,1.65,0,0]);
+    const h=Math.max(.05,-x.env[ENV_SUN_DIR+1]);
+    const sx=x.env[ENV_SUN_DIR]/h,sz=x.env[ENV_SUN_DIR+2]/h;
+    a[2]=+(b[O.zone]===0);
+    a[3]=a[2]&&b[O.weather]===5?1:0;
+    const shift=Math.abs(a[0]-sx)+Math.abs(a[1]-sz);
+    if(shift>.004&&(force||shift>.035||Math.abs(b[O.timer]-this.date)>.1)){
+      this.date=b[O.timer];a[0]=sx;a[1]=sz;
+      this.renderer.cast?.project(a);force=true;
+    }
     const interval=c[C.quality]<.72?.078:c[C.xr]?.043:.031;
     if(!force&&b[O.timer]>=this.last&&b[O.timer]-this.last<interval&&b[O.notify]===this.notice)return;
     this.last=b[O.timer];this.notice=b[O.notify];
@@ -89,7 +102,7 @@ export class MovingLight {
     const buffer=x.e.memory.buffer;
     if(this.source?.buffer!==buffer)this.source=new Float32Array(buffer,this.ptr,limit);
     gl.bindFramebuffer(gl.FRAMEBUFFER,this.framebuffer);
-    gl.viewport(0,0,this.size,this.size);gl.useProgram(this.program);
+    gl.viewport(0,0,this.size,this.size);gl.useProgram(this.program);gl.uniform2f(this.slope,a[0],a[1]);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
     gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.disable(gl.SCISSOR_TEST);
     gl.depthRange(0,1);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);

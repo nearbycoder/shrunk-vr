@@ -5,9 +5,28 @@ The released game runs in a WebXR browser. Its simulation, interaction rules, vi
 ## Play in a browser
 
 1. Open [Shrunk](https://nearbycoder.github.io/shrunk-vr/) in Meta Quest Browser or Chrome on an Android XR headset. Use HTTPS. Local development on the headset can use a loopback URL via ADB reverse.
-2. Choose **Play now**, a mode, and **Enter VR** for first-person play or **Tabletop** for mixed reality. The buttons only appear for sessions that the browser advertises. Allow tracking in the browser and in the OS. On Android XR, switch to hands or controllers if prompted by the system.
-3. Sit in a comfortable pose. Open **Pack → Re-centre**. Comfort settings include eye height, snap angle, reach, dominant hand, comfort travel and a vignette. Controllers can turn the view and teleport while the player remains seated. Standing and room-scale motion use the same coordinate transform. The game applies tracked horizontal movement to the collision body and scales the separation of the virtual eyes with the avatar.
-4. **B** or a pinch with the other hand opens the pack. Point and select with the primary trigger or pinch. Left stick points to a destination, release to blink. Right stick turns. Hold grip to carry a loose object. Squeeze both grips and bring them together in Craft, or use the button. Point at clear ground for construction and use the other grip to rotate. See the in-game controls for the rest.
+2. Choose **Play now**, a mode, and then **Enter VR**. **Tabletop** places the world on a desk in mixed reality. The buttons only appear for sessions that the browser advertises. Allow tracking in the browser and in the OS. On Android XR, switch to hands or controllers if prompted by the system.
+3. Sit or stand with room to stretch your arms. A new Story starts with a tutorial: Pip shows one move at a time, with translucent hands acting it out, and waits until you have done it. Hold **Hold to skip** to leave it. **Replay the tour** is in the menu.
+4. Everything after that is done by hand. See the table below. The menu (**Y**, or a tap on the wrist dial) is only for the map, journal and settings.
+
+| To do this | Controllers | Tracked hands |
+| --- | --- | --- |
+| Walk | Left stick, click it to run | Pinch towards the ground, aim the arc, let go |
+| Blink | Right stick forward, let go | Same as walking |
+| Turn | Right stick left or right | Pinch in the air and slide sideways |
+| Pick up | Grab it, or point, squeeze and pull | Grab it, or point, pinch and pull |
+| Stow | Let go over your shoulder | Same |
+| Open the workshop | Grab over your shoulder and swing forward, or **B** | Grab over your shoulder and swing forward |
+| Craft | Pick a model on the belt, then put its parts on the round pad | Same |
+| Turn a wheel | Hold the rim and turn it, or twist your wrist from afar | Same |
+| Climb | Grab an edge and pull yourself up, hand over hand | Same |
+| Change size | Grab the rim of the wrist dial and twist | Same |
+| Eat, feed, give | Bring a seed to your mouth, or hold a thing out and let go | Same |
+| Take a photo | Lift the camera from your chest, frame, let go | Same |
+| Jump, glide, get off | **A** | Pinch towards the ground to get off a mount |
+
+The **Comfort** page has your height, arm reach (how far your hands stretch past your own), grab distance, walking speed, snap angle, blink-only movement, how rides and the grapple move, a vignette and the primary hand. Holding both arms out with both hands closed during the tutorial measures your reach. Room-scale steps move the game's body, and the separation of the virtual eyes scales with it.
+
 5. If there is no tracked pointer, hold your head still over **Enable aim**. A ring shows how long remains before selection. Look away before repeating. The strip has buttons for turning and **Blink** for teleport. The option can also be set in **Comfort** before entering XR. Head pointing uses the view direction. It needs no eye data.
 6. In Tabletop, aim at a desk or floor. A detected horizontal plane or a hit test sets the position. With neither, choose a floating tray. Select to place. If permitted, an XR anchor follows the surface during the session. The pack lets you move and resize the board or display wildlife and buildings without terrain. The camera in the field pack renders the virtual scene only. No camera feed or room mesh is stored in a save or sent to the other player.
 
@@ -17,14 +36,15 @@ Tracking and anchors depend on the browser and on permission. Surfaces are place
 
 | Test bed | Exercises | Limit |
 | --- | --- | --- |
-| Chromium and IWER with Quest 3 and 3S profiles | Stereo, controllers, turning, blink and smooth controls, calibration, building, scale, comfort and exit | Injected WebXR sessions |
-| Chromium and IWER with a hands-only Android XR profile | Pinches, the tabletop, selecting objects, controller-free head pointing | Synthetic tracking |
+| Chromium and IWER with Quest 3 and 3S profiles | The whole tutorial, stereo, walking, running, turning, blinking, calibration, pulling, stowing, crafting, feeding, climbing, the grapple, throwing, photos, the scale dial, building, comfort and exit | Injected WebXR sessions |
+| Chromium and IWER with a hands-only Android XR profile | Pulling, eating, moving, turning, the pack and the valve with bare hands, the tabletop, controller-free head pointing | Synthetic tracking |
 | Android XR ARM64 AVD, API 34, Chrome 138 | Browser launch, immersive VR and AR, two views, WebGL submission, placement, session anchor, returning to flat mode and manually steering head pointing through a scale change | Virtual headset. This image granted hand tracking but exposed no tracked hand in Chrome. Plane detection was unavailable. |
 | macOS ARM64 and Android XR ARM64 AVD | The C replay host runs a native library and compares the simulation and stereo draw streams with Wasm | No native graphics submission |
 | Physical Quest 3, Quest 3S, Android XR | Hardware test plan below | No hardware result claimed |
 
 ```sh
 npm run build
+npm test
 npm run test:browser
 # Optional. Use a dedicated, clean ARM64 Android XR test AVD with Chrome.
 export ANDROID_SERIAL=emulator-5554
@@ -57,6 +77,7 @@ For an optional installed Quest release, Meta documents [WebXR PWAs](https://dev
 
 ## Physical release checklist
 
+* Play the tutorial from a cold start with someone new to VR, seated and standing, with controllers and with hands. Check that each demonstration is understood without help, and that the shoulder pack, chest camera and wrist dial fall where the hand expects them.
 * Check display comfort and collision at all five sizes. Verify standing resets, seated recentering, turning, tracking interruptions and resuming with permissions denied.
 * Play the sprinkler, train, mirror and garage puzzles with each input type. Check that the optional spider filter also hides the album art. Exit and re-enter both XR modes twice.
 * In a clear space, compare floating, hit-test and plane placement, then move and resize the world. Check anchor stability with a head turn. Test when no surfaces are reported.

@@ -247,7 +247,7 @@ const queue=new IntersectionObserver(async entries=>{
 },{rootMargin:'230px'});
 queue.observe(animalHost);queue.observe(benchHost);
 const help=[
-  ['headset','Quest & Android XR','Open this site in a WebXR browser. Choose a mode and select Enter VR in the game. Use teleport and snap turning while seated, or choose smooth movement and calibrate your height in Comfort. Immersive features depend on your browser and device.'],
+  ['headset','Quest & Android XR','Open this site in the headset’s browser, choose Story and select Enter VR. Pip teaches you everything in about five minutes, starting with your height and reach. Grab, pull, climb and craft with controllers or bare hands. Walk with the left stick or blink from place to place, seated or standing.'],
   ['screen','Desktop browser','Use WASD or the arrow keys to move, drag to look, and press E to interact. Space jumps or opens a glider. Press Tab for the field pack and Esc to pause. You’ll need WebGL 2.'],
   ['phone','Mobile & tablet','Drag on the left to walk and on the right to look. Tap the hand to interact, the arrow to jump and the backpack for your tools, map and journal. Landscape gives you the widest view.'],
   ['people','Playing together','Choose Cooperative adventure on both devices. Open the Link page in each field pack. Join another tab on this device or exchange the private connection codes with a friend. Direct connections work best on the same network.'],

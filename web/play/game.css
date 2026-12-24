@@ -191,6 +191,16 @@ kbd{font:500 13px/1.2 var(--mono);display:inline-grid;place-items:center;min-wid
 }
 @media(max-height:380px){#status .vitals{display:none}#hud.touch #status{top:calc(var(--top) + 62px)}#pad{width:86px;height:86px}}
 @media(prefers-reduced-motion:reduce){#loading{transition:none}.load-art{animation:none}}
+/* A headset browser opens on one clear choice. */
+#gate{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 44%,#08170fb8,#05100be8 76%)}
+#gate[hidden]{display:none}
+#gate:not([hidden])~#hud{opacity:0}
+#gate img{width:min(367px,56vw);height:auto}
+#gate h1{font:400 clamp(38px,5vw,66px)/1 var(--display);text-transform:uppercase;margin:6px 0 0}
+#gate p{max-width:44ch;font-size:clamp(16px,1.5vw,20px);line-height:1.55;margin:0 0 10px;color:#dbe6d6}
+#gate .primary{font-size:clamp(24px,2.6vw,34px);min-height:96px;padding:0 58px;border-radius:26px;gap:18px}
+#gate>div{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap;justify-content:center}
+#gate .compact{min-height:56px;padding:0 26px;font-size:17px}
 /* Immersive compositors supply their own view and diegetic controls. */
 #game.headset > :not(#viewport) { display:none !important }
 #game.headset #viewport { pointer-events:none }

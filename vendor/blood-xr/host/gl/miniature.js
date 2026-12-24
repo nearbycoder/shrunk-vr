@@ -27,7 +27,7 @@ vec3 reflectedRoom(vec3 dir,float blur) {
 
 highp float gardenShade(highp vec3 p, vec3 n) {
   highp vec3 x = p + n * .046;
-  highp vec2 uv = (x.xz + x.y*vec2(-.46,1.65))/78. + .5;
+  highp vec2 uv = (x.xz + x.y*e_cast.xy)/78. + .5;
   if (max(abs(uv.x-.5),abs(uv.y-.5))>.497) return 1.;
   highp float z = .875 - (x.y+.041)/64.;
   highp vec2 o = vec2(.000853,.00039);
@@ -207,10 +207,12 @@ vec3 macroLight(vec3 base, vec3 n, vec3 v, inout float alpha) {
     }
   } else if(id==30) {
     // Speckled paint with a worn edge on the cast iron controls.
-    vec4 fleck=texture(u_noise,plane*1.68);
-    float wear=smoothstep(.78,.934,fleck.g+fleck.r*.181);
-    base=mix(base*(.9+fleck.g*.21),vec3(.514,.302,.146),wear*.59);
-    n=grainRelief(n,(fleck.g-wear)*.0026);
+    // Broad and soft, so it still reads as paint an arm's length away.
+    vec4 fleck=texture(u_noise,plane*.47);
+    float wear=smoothstep(.55,1.02,fleck.g+fleck.r*.181);
+    base*=.93+.13*fleck.g;
+    base=mix(base,base*vec3(.77,.7,.66),wear*.34);
+    n=grainRelief(n,fleck.g*.0016);
   } else if(id==32 || id==33) {
     // Carded felt and the deeper ribs on a corduroy cushion.
     vec4 nap=texture(u_noise,plane*.59);

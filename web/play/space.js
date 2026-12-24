@@ -52,7 +52,17 @@ export function fromInput(input,side,wasPinched=false){
     }
   }
   const axes=[input[offset+A.HAND_STICK_X],input[offset+A.HAND_STICK_Y]];
-  return {side,kind,aim,grip,buttons,axes,pinch,joint:pinch?joint:null};
+  let squeeze=input[offset+A.HAND_SQUEEZE],trigger=input[offset+A.HAND_TRIGGER];
+  if(pinch){
+    // Closing the whole hand is the most natural grab of all. Compare the
+    // fingertips with the palm so it works at any size of hand.
+    const wrist=joint(0),span=Math.hypot(...sub(joint(11).p,wrist.p))||.09;
+    const palm=add(wrist.p,mul(sub(joint(11).p,wrist.p),.72));
+    const curl=[14,19,24].reduce((sum,i)=>sum+Math.hypot(...sub(joint(i).p,palm)),0)/3/span;
+    squeeze=clamp((1.02-curl)/.5,0,1);trigger=clamp(1-(Math.hypot(...sub(joint(4).p,joint(9).p))-.012)/.05,0,1);
+    if(squeeze>.7)buttons|=A.BTN_SQUEEZE;
+  }
+  return {side,kind,aim,grip,buttons,axes,pinch,squeeze,trigger,joint:pinch?joint:null};
 }
 
 // A similarity from physical metres into the miniature room. Scale the eye

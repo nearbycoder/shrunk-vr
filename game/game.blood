@@ -190,6 +190,9 @@ struct Game {
     dir: math.Vec3 = math.Vec3.ZERO
     reach: f32 = 3.6
     comfort: bool = false
+    embodied: bool = false
+    gentle: bool = false
+    hand: math.Vec3 = math.Vec3.ZERO
     safe: bool = false
     arachno: bool = false
     quality: f32 = 1.0
@@ -214,6 +217,9 @@ struct Game {
     amount: u32 = 0
     goal: u32 = 0
     pinned: u32 = NONE
+    drone: math.Vec3 = math.Vec3.ZERO
+    probe: u32 = NONE
+    rotor: f32 = 0.0
     countdown: f32 = 0.0
     riding_build: bool = false
     peer: math.Vec3 = math.Vec3.ZERO
@@ -224,6 +230,13 @@ struct Game {
     peer_yaw: f32 = 0.0
     peer_on: bool = false
     peer_size: f32 = 1.0
+    palm: [u32; 2] = [NONE, NONE]
+    knob: u32 = NONE
+    knob_to: f32 = 0.0
+    hanging: bool = false
+    haul: f32 = 0.0
+    fling: math.Vec3 = math.Vec3.ZERO
+    guided: bool = false
 }
 
 fn setup(mut w: bxr.World) -> Game {

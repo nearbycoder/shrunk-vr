@@ -1,0 +1,260 @@
+/// Two physical hands. The host reports where they are and what they hold;
+/// every pickup, climb and turned valve is still decided here, with the same
+/// reach, stamina and puzzle rules as a button press.
+namespace shrunk
+
+const PROP_BASE: i32 = 100
+
+/// A rigid frame that follows something tracked by the host, such as a glove,
+/// a carried leaf or the field tray. Hidden while its scale is zero.
+@derive(Copy)
+struct PropFrame {
+    pos: math.Vec3 = math.Vec3.ZERO
+    turn: math.Quat = math.Quat.IDENTITY
+    size: math.Vec3 = math.Vec3.ZERO
+}
+
+fn Scene.pose(mut s: Scene, b: [f32]) {
+    let n = std.num.min(b.len() / LAYOUT_PROP_STRIDE, LAYOUT_PROP_SLOTS)
+    while s.frames.len() < n { s.frames.push(PropFrame {}) }
+    for i in 0..n {
+        let j = i * LAYOUT_PROP_STRIDE
+        s.frames[i] = PropFrame { pos: xyz(b,j), turn: quat_at(b,j+3), size: xyz(b,j+7) }
+    }
+}
+
+/// Replace the models that belong to one run of frames. The packet starts with
+/// the first frame and the length of the run, followed by ordinary parts.
+fn Scene.equip(mut s: Scene, mut w: bxr.World, b: [f32]) {
+    if b.len() < 2 { return }
+    let first = PROP_BASE + b[0].to_i32()
+    let last = first + b[1].to_i32()
+    let i = 0u64
+    while i < s.props.len() {
+        let slot = -s.props[i].parent
+        if slot >= first && slot < last {
+            w.despawn(s.props[i].e)
+            let _ = s.props.swap_remove(i) ?? return
+        } else { i += 1 }
+    }
+    for k in 0..((b.len()-2) / LAYOUT_PART_STRIDE) {
+        let j = 2 + k*LAYOUT_PART_STRIDE
+        let shape = b[j].to_u64()
+        let mat = b[j+1].to_u64()
+        let slot = -b[j+13].to_i32()
+        if shape >= s.meshes.len() || mat >= s.mats.len() || slot < first || slot >= last { continue }
+        let size = xyz(b,j+6)
+        let at = xyz(b,j+3)
+        let q = quat_at(b,j+9)
+        let e = w.spawn(s.meshes[shape],s.mats[mat],at)
+        w.set_color(e,tint(b[j+2].to_u32()))
+        if shape == SHAPE_ROUND.to_u64() { w.set_param(e,std.f32.min(size.x,std.f32.min(size.y,size.z))*0.157) }
+        if mat == SURFACE_LABEL.to_u64() { w.set_param(e,b[j+15]) }
+        w.set_shown(e,false)
+        s.props.push(Part {
+            e, at, q, size, shape: shape.to_u32(), parent: -slot, shown: false
+            motion: b[j+14].to_u32(), rate: b[j+15], phase: b[j+16], lod: 0.0
+        })
+    }
+}
+
+fn Scene.wear(mut s: Scene, mut w: bxr.World, time: f32, unit: f32) {
+    for i in 0..s.props.len() {
+        let a = s.props[i]
+        let id = (-a.parent - PROP_BASE).to_u64()
+        let f = if id < s.frames.len() { s.frames[id] } else { PropFrame {} }
+        let on = f.size.x > 0.0
+        s.props[i].show(mut w,on)
+        if !on { continue }
+        // Detail follows the apparent size on the hand. A gear in a tray of
+        // miniatures does not need twenty-eight segments.
+        if a.fine() {
+            let span = std.f32.max(a.size.x,std.f32.max(a.size.y,a.size.z))*f.size.x/unit
+            let away = if span > 0.011 { 0.0f32 } else { 1e6f32 }
+            s.props[i].detail(mut w,s.meshes,away,1.0)
+        }
+        if a.motion == MOTION_STILL {
+            w.set_pos(a.e,f.pos.add(f.turn.mul_vec3(v(a.at.x*f.size.x,a.at.y*f.size.y,a.at.z*f.size.z))))
+            w.set_rot(a.e,f.turn.mul(a.q))
+            w.set_scale(a.e,v(a.size.x*f.size.x,a.size.y*f.size.y,a.size.z*f.size.z))
+        } else { animate(mut w,a,time,f.turn,f.pos,f.size.x,0.0,0.0,18.0) }
+    }
+}
+
+fn Game.carried(g: Game, index: u64) -> bool {
+    g.palm[0].to_u64() == index || g.palm[1].to_u64() == index
+}
+
+/// Lift a supply out of the world and into one hand. Nothing is in the bag yet.
+fn Game.take(mut g: Game, index: u32, side: f32) {
+    let hand = if side > 0.5 { 1u64 } else { 0u64 }
+    if index.to_u64() >= g.nodes.len() { return }
+    let n = g.nodes[index.to_u64()]
+    if n.kind != KIND_RESOURCE || n.sub >= 16 || !n.visible { return }
+    if !g.reachable(n) { g.tell(MSG_REACH); return }
+    if g.p.inventory[n.sub.to_u64()] >= g.p.capacity() { g.tell(MSG_FULL,n.sub); return }
+    g.palm[hand] = index
+    g.nodes[index.to_u64()].visible = false
+    g.tell(MSG_CARRY,n.sub,hand.to_u32())
+}
+
+fn Game.stow(mut g: Game, side: u32) {
+    if side > 1 { return }
+    let index = g.palm[side.to_u64()]
+    g.palm[side.to_u64()] = NONE
+    if index.to_u64() >= g.nodes.len() { return }
+    g.nodes[index.to_u64()].visible = true
+    g.harvest(index)
+}
+
+fn Game.put_back(mut g: Game, side: u32) {
+    if side > 1 { return }
+    let index = g.palm[side.to_u64()]
+    g.palm[side.to_u64()] = NONE
+    if index.to_u64() < g.nodes.len() { g.nodes[index.to_u64()].visible = true }
+}
+
+/// Let go of a marble with the speed of the hand that carried it.
+fn Game.toss(mut g: Game, c: [f32]) {
+    if g.held.to_u64() >= g.nodes.len() { return }
+    let speed = xyz(c,CONTROL_PULL_X)
+    let limit = 13.0*std.f32.sqrt(g.p.scale())
+    if speed.length() > limit { speed = speed.normalize_or_zero().scale(limit) }
+    g.phys.release(g.nodes[g.held.to_u64()].body,speed,math.Vec3.ZERO)
+    g.held = NONE
+    g.tell(MSG_DROPPED)
+}
+
+fn Game.stroke(mut g: Game, index: u32) {
+    if index.to_u64() >= g.nodes.len() { return }
+    let n = g.nodes[index.to_u64()]
+    if n.kind != KIND_CRITTER || !n.visible || !g.reachable(n) { return }
+    if n.sub < 16 { g.p.seen |= bit(n.sub) }
+    g.tell(MSG_PETTED,n.sub,flag(has(g.p.tamed,n.sub)).to_u32())
+}
+
+/// How far a point is from the nearest thing solid enough to hold on to.
+/// Returns the height of its top edge, or -1 when there is only air.
+fn Game.handhold(g: Game, at: math.Vec3, margin: f32) -> f32 {
+    let top = -1.0f32
+    let best = margin
+    for n in g.nodes {
+        if !n.solid() && !(n.kind == KIND_LADDER && n.visible) { continue }
+        let d = at.sub(n.pos).abs().sub(n.half).max(math.Vec3.ZERO).length()
+        if d < best { best = d; top = n.pos.y + n.half.y }
+    }
+    for s in g.p.builds {
+        if s.zone != g.p.zone { continue }
+        let y = s.floor(at,margin)
+        if y > 0.0 && (at.y-y).abs() < best { best = (at.y-y).abs(); top = y }
+        let d = s.local(at)
+        if s.kind == BUILD_TOWER && d.x.abs() < s.size+margin && d.z.abs() < s.size+margin && at.y < s.pos.y+5.0+margin {
+            best = 0.0
+            top = s.pos.y+5.0
+        }
+    }
+    top
+}
+
+/// Hand-over-hand climbing. The gripped point stays still while the explorer
+/// moves around it, one to one with the arm. Claws make the grip cheap.
+fn Game.hands(mut g: Game, dt: f32, c: [f32]) {
+    if c.len() <= CONTROL_GUIDED { g.hanging = false; g.knob = NONE; return }
+    g.guided = c[CONTROL_GUIDED] > 0.0
+    let index = c[CONTROL_KNOB].to_u32()
+    g.knob = NONE
+    if index > 0 && index.to_u64() <= g.nodes.len() {
+        let n = g.nodes[index.to_u64()-1]
+        let aim = g.tabletop
+        if n.kind == KIND_CONTROL && (aim || n.pos.distance(g.p.pos) < 12.0*std.f32.max(1.0,g.p.scale())) { g.knob = index-1; g.knob_to = c[CONTROL_KNOB_TO] }
+    }
+    if dt <= 0.0 { return }
+    let was = g.hanging
+    let s = g.p.scale()
+    let at = xyz(c,CONTROL_GRIP_X)
+    let free = g.duration == 0.0 && g.riding == NONE && g.tether == 0.0 && g.p.size != SIZE_HUMAN && !g.tabletop
+    let top = if c[CONTROL_HANG] > 0.0 && free && (g.p.stamina > 0.5 || g.p.infinite()) { g.handhold(at,0.42*s) } else { -1.0f32 }
+    g.hanging = top >= 0.0
+    if !g.hanging {
+        if was {
+            // The arm's last pull carries on as a small hop.
+            let limit = 5.4*std.f32.sqrt(s)
+            g.vel = if g.fling.length() > limit { g.fling.normalize_or_zero().scale(limit) } else { g.fling }
+            g.grounded = false
+            if c[CONTROL_HANG] > 0.0 && g.p.stamina <= 0.5 { g.tell(MSG_TIRED) }
+        }
+        g.haul = 0.0
+        g.fling = math.Vec3.ZERO
+        return
+    }
+    let pull = xyz(c,CONTROL_PULL_X)
+    let far = 0.35*s
+    if pull.length() > far { pull = pull.normalize_or_zero().scale(far) }
+    let old = g.p.pos
+    let step = 0.05*s
+    let trial = v(old.x,std.f32.max(0.0,old.y+pull.y),old.z)
+    let floor = g.floor(trial,old.y+0.02,0.1*s)
+    trial.y = std.f32.max(trial.y,floor)
+    if !g.blocked(trial,s,step) || trial.y <= old.y { g.p.pos = trial }
+    trial = g.p.pos.add(v(pull.x,0.0,0.0))
+    if !g.blocked(trial,s,step) { g.p.pos = trial }
+    trial = g.p.pos.add(v(0.0,0.0,pull.z))
+    if !g.blocked(trial,s,step) { g.p.pos = trial }
+    g.haul += pull.y
+    let speed = g.p.pos.sub(old).scale(1.0/dt)
+    g.fling = g.fling.add(speed.sub(g.fling).scale(clip(dt*14.0,0.0,1.0)))
+    g.vel = math.Vec3.ZERO
+    g.p.distance += g.p.pos.distance(old)
+    // Once the ledge is at the waist, step up onto it.
+    if g.haul > 0.12*s && g.p.pos.y + 0.98*s >= top && top > g.p.pos.y + 0.05*s {
+        let toward = flat(at.sub(g.p.pos)).normalize_or_zero()
+        for k in 1..5u64 {
+            let spot = g.p.pos.add(toward.scale(s*0.28*k.to_f32()))
+            let y = g.floor(spot,top+0.06*s,0.0)
+            if (y-top).abs() > 0.2*s { continue }
+            let to = v(spot.x,y,spot.z)
+            if g.blocked(to,s,0.12*s) { continue }
+            g.hanging = false
+            g.haul = 0.0
+            g.fling = math.Vec3.ZERO
+            g.go(to,0.42,KIND_LADDER,true)
+            g.tell(MSG_FRESH)
+            return
+        }
+    }
+}
+
+/// Called instead of gravity while a hand has hold of the world.
+fn Game.dangle(mut g: Game, dt: f32) {
+    g.vel = math.Vec3.ZERO
+    g.climbing = g.p.pos.y > 0.05
+    g.grounded = false
+    g.gliding = false
+    if g.p.infinite() || !g.climbing { return }
+    let cost = if g.p.geared(GEAR_CLAWS) { 2.4f32 } else { 7.5 }
+    if has(g.p.secrets,9) { cost *= 0.68 }
+    g.p.stamina = std.f32.max(0.0,g.p.stamina-cost*dt)
+}
+
+/// A valve in the hand turns exactly as far as the wrist does. Crossing into a
+/// new detent sets the machine, so the water moves while the wheel is held.
+fn Game.follow(mut g: Game, i: u64, dt: f32) {
+    let n = g.nodes[i]
+    let to = g.knob_to - std.f32.floor(g.knob_to/n.amount)*n.amount
+    n.stride = to
+    n.nod = 0.0
+    n.time += dt
+    let mark = std.f32.floor(to+0.5).to_u32() % n.amount.to_u32()
+    // A little hysteresis stops a shaking hand from chattering between two.
+    let gap = to - n.state
+    if gap > n.amount*0.5 { gap -= n.amount }
+    if gap < -n.amount*0.5 { gap += n.amount }
+    if mark != g.p.system(n.sub) && gap.abs() > 0.57 {
+        g.p.set_system(n.sub,mark)
+        n.state = mark.to_f32()
+        n.time = 0.0
+        g.tell(MSG_MOVE,n.sub,mark)
+        g.change()
+    }
+    g.nodes[i] = n
+}

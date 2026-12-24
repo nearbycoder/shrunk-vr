@@ -190,7 +190,9 @@ fn Game.machinery(mut g: Game, dt: f32) {
         time = 0.54
     }
     g.strength = power
-    g.work = clip(g.work + dt*(if power >= 0.96 { power/time } else { -0.95 }),0.0,1.0)
+    // A nozzle held a few degrees off its mark still drives the paddle.
+    let enough = if g.puzzle == 0 { 0.86f32 } else { 0.96 }
+    g.work = clip(g.work + dt*(if power >= enough { power/time } else { -0.95 }),0.0,1.0)
     if g.work >= 0.999 { g.solve(if direct { 2 } else { 1 }) }
 }
 
@@ -202,6 +204,10 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
     for i in 0..g.nodes.len() {
         let n = g.nodes[i]
         let time = g.p.timer + n.param
+        if n.kind == KIND_CONTROL && g.knob == i.to_u32() && n.amount > 2.0 && !g.p.solved() {
+            g.follow(i,dt)
+            continue
+        }
         if n.kind == KIND_CONTROL {
             let delta = n.state - n.stride
             if n.amount > 2.0 {
@@ -283,7 +289,7 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
             n.visible = !(g.puzzle == 1 && g.p.solved())
         } else if n.kind == KIND_DOOR { n.visible = !g.p.solved() }
         else if n.kind == KIND_RESOURCE || n.kind == KIND_CACHE {
-            n.visible = g.p.crops[g.p.crop(n.tag)] <= g.p.timer
+            n.visible = g.p.crops[g.p.crop(n.tag)] <= g.p.timer && !g.carried(i)
             if n.visible { n.time += dt }
         } else if n.kind == KIND_RIDE {
             // If the traveller came back another way, send the unmanned

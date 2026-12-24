@@ -66,6 +66,19 @@ fn Game.blocked(g: Game, at: math.Vec3, scale: f32, step: f32) -> bool {
     false
 }
 
+/// Bodies have weight in the headset: walking into a beetle slides around it.
+fn Game.sidestep(mut g: Game, s: f32) {
+    for n in g.nodes {
+        if n.kind != KIND_CRITTER || !n.visible || n.half.y < 0.3*s { continue }
+        if n.pos.y - n.half.y > g.p.pos.y + 1.6*s || n.pos.y + n.half.y < g.p.pos.y + 0.2*s { continue }
+        let gap = flat(n.pos.sub(g.p.pos))
+        if gap.length() > std.f32.min(n.half.x,n.half.z) + 0.34*s { continue }
+        let way = gap.normalize_or_zero()
+        let into = flat(g.vel).dot(way)
+        if into > 0.0 { g.vel.x -= way.x*into; g.vel.z -= way.z*into }
+    }
+}
+
 fn Game.shift(mut g: Game, size: u32) {
     if size > SIZE_HUMAN || !has(g.p.unlocked(),size) { g.tell(MSG_LOCKED,size); return }
     if size == g.p.size { return }
@@ -100,14 +113,16 @@ fn Game.detach(mut g: Game) {
 
 /// Comfort travel and rides use the same endpoints. In comfort mode the transition
 /// happens in the dark, without moving the horizon or rotating the viewer.
-fn Game.go(mut g: Game, to: math.Vec3, seconds: f32, route: u32) {
+/// A live trip is seen through even in comfort mode: a slow deck underfoot, or
+/// the last pull of an arm onto a ledge.
+fn Game.go(mut g: Game, to: math.Vec3, seconds: f32, route: u32, live: bool = false) {
     if to.x.abs() > g.radius || to.z.abs() > g.radius { g.tell(MSG_UNLANDABLE); return }
     g.detach()
     g.vel = math.Vec3.ZERO
     g.start = g.p.pos
     g.destination = to
     g.elapsed = 0.0
-    g.duration = if g.comfort || seconds < 0.1 { 0.32 } else { seconds }
+    g.duration = if (g.comfort && !live) || seconds < 0.1 { 0.32 } else { seconds }
     g.route = route
     g.invuln = g.duration + 0.6
 }
@@ -236,7 +251,12 @@ fn Game.hook(mut g: Game) {
     }
     if pick == NONE { g.tell(MSG_NO_ANCHOR); return }
     let n = g.nodes[pick.to_u64()]
-    if g.comfort { g.go(n.goal,0.0,KIND_ANCHOR); return }
+    if g.comfort {
+        // Reeled in along one smooth arc instead of swinging on the string.
+        g.pivot = n.pos
+        g.go(n.goal,if g.gentle { clip(n.goal.distance(g.p.pos)*0.105,1.0,2.0) } else { 0.0 },KIND_ANCHOR,g.gentle)
+        return
+    }
     g.detach()
     g.grounded = false
     g.pivot = n.pos
@@ -311,6 +331,7 @@ fn Game.room_step(mut g: Game, dx: f32, dz: f32) {
 fn Game.motion(mut g: Game, dt: f32, c: [f32]) {
     if g.p.size == SIZE_HUMAN { return }
     if g.duration > 0.0 { g.trip(dt); return }
+    if g.hanging { g.dangle(dt); return }
     let s = g.p.scale()
     let speed_scale = std.f32.sqrt(s)
     let forward = facing(c[CONTROL_YAW])
@@ -337,6 +358,7 @@ fn Game.motion(mut g: Game, dt: f32, c: [f32]) {
         g.vel.y = std.f32.max(-29.0,g.vel.y-16.8*dt)
     }
     if g.tether > 0.0 { g.swing(dt) }
+    if g.embodied && !drive { g.sidestep(s) }
     let r = 0.23*s
     let stairs = (if g.grounded { 0.33 } else { 0.1 })*s
     let old = g.p.pos

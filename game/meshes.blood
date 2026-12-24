@@ -115,6 +115,52 @@ fn ear_mesh() -> bxr.geo.Mesh {
     m
 }
 
+// One smooth glove segment. The ends overlap at a joint, so a bent finger
+// stays closed without skinning. Slightly fuller towards the knuckle.
+fn phalanx() -> bxr.geo.Mesh {
+    let m = bxr.geo.capsule(0.5,2.6,14)
+    for i in 0..m.vertex_count() {
+        let p = m.position(i)
+        let width = 1.0 - 0.038*p.y
+        m.set_position(i,v(p.x*width,p.y/2.6,p.z*width))
+        let n = m.normal(i)
+        m.set_normal(i,v(n.x,n.y+0.04,n.z).normalize_or_zero())
+    }
+    m
+}
+
+/// The palm lofts from the wrist at +Z to the four knuckles at -Z. A rounded
+/// superellipse keeps the back of the hand flat and the edges soft.
+fn palm_at(t: f32, a: f32) -> math.Vec3 {
+    let end = std.f32.sqrt(std.f32.max(0.0,1.0-std.f32.pow((2.0*t-1.0).abs(),5.0)))
+    let half = (0.365 + 0.135*std.f32.sin(PI*0.5*clip(t*1.24,0.0,1.0)))*end
+    let deep = (0.43 + 0.07*std.f32.sin(PI*t))*end
+    let (s,c) = std.f32.sin_cos(a)
+    let x = std.f32.pow(c.abs(),0.72)*(if c < 0.0 { -1.0f32 } else { 1.0f32 })
+    let y = std.f32.pow(s.abs(),0.72)*(if s < 0.0 { -1.0f32 } else { 1.0f32 })
+    v(x*half,y*deep + 0.05*std.f32.sin(PI*t),0.5-t)
+}
+fn palm_mesh() -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    for i in 0..=14u32 {
+        // Rows crowd towards the rounded ends.
+        let t = 0.5-0.5*std.f32.cos(PI*i.to_f32()/14.0)
+        for j in 0..=26u32 {
+            let a = TURN*j.to_f32()/26.0
+            let p = palm_at(t,a)
+            let near = clip(t,0.012,0.988)
+            let along = palm_at(near+0.01,a+0.011).sub(palm_at(near-0.01,a+0.011))
+            let around = palm_at(near,a+0.05).sub(palm_at(near,a-0.05))
+            let n = if i == 0 { math.Vec3.Z } else if i == 14 { math.Vec3.Z.scale(-1.0) } else { along.cross(around).normalize_or_zero() }
+            let id = m.vertex(p,n,j.to_f32()/26.0,t)
+            if i == 0 || j == 0 { continue }
+            m.triangle(id-28,id,id-27)
+            m.triangle(id-28,id-1,id)
+        }
+    }
+    m
+}
+
 fn mesh_for(id: u32) -> bxr.geo.Mesh {
     match id {
         SHAPE_BOX => bxr.geo.cuboid(math.Vec3.ONE)
@@ -151,6 +197,8 @@ fn mesh_for(id: u32) -> bxr.geo.Mesh {
         ],0.067,5)
         SHAPE_EAR => ear_mesh()
         SHAPE_REEL => bezel()
+        SHAPE_PHALANX => phalanx()
+        SHAPE_PALM => palm_mesh()
         _ => bxr.geo.rounded_box(math.Vec3.ONE, 0.2, 3)
     }
 }

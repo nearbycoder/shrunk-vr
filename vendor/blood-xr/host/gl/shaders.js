@@ -41,7 +41,7 @@ export const BLOCK_MATERIAL = 2;
 
 /** Floats per view: viewproj, eye, then the sky ray's origin, x and y steps in clip space. */
 export const VIEW_FLOATS = 32;
-export const ENV_FLOATS = 100;
+export const ENV_FLOATS = 104;
 
 // Both stages declare these, and block members must agree on precision to link.
 const BLOCKS = `
@@ -55,6 +55,7 @@ layout(std140) uniform Env {
   highp vec4 e_below;
   highp vec4 e_lamp;       // where, 1 / reach squared
   highp vec4 e_lamp_color; // rgb, seconds
+  highp vec4 e_cast;      // shadow direction, outdoor flag, cloud cover
   highp vec4 e_rooms[16];  // the middle of a room, then half its size
 };
 layout(std140) uniform Material {
@@ -161,6 +162,16 @@ void main() {
 #if SHADE == LIT
   if (m_params.x == 207.0) {
     world.x += a_uv.y*a_uv.y*(.14*sin(e_lamp_color.a*1.35+i_pos.x*.38+i_pos.z*.6)+.045*sin(e_lamp_color.a*2.3+i_pos.x));
+  }
+  if (m_params.x == 206. || m_params.x == 207.) {
+    // Blades part around the traveller instead of filling the view. Both eyes
+    // share one centre, so the bend has no false depth.
+    highp vec3 eye = .5*(u_views[0].eye.xyz + u_views[VIEW_COUNT-1].eye.xyz);
+    highp vec2 away = world.xz - eye.xz;
+    highp float room = clamp(eye.y*.6,.12,.95), gap = max(length(away),.02);
+    float push = clamp(1.-gap/room,0.,1.)*smoothstep(0.,.3,a_uv.y)*(1.-smoothstep(room,2.2*room,abs(world.y-eye.y)));
+    world.xz += away/gap*push*room*.9;
+    world.y -= push*room*.16;
   }
   miniature=world;
   v_piece=local*i_scale.xyz;
@@ -732,8 +743,8 @@ void main() {
   }
 #endif
 #if SHADE == UNLIT && defined(TEXTURED)
-  // Undoes ahead what encode does, so that a picture of a screen keeps its own colours.
-  c = mix(c, c / (max(1.0 - c, 0.015) * e_sun.w), min(1.,m_params.x));
+  // A picture of a screen keeps its own colours, so it skips the film curve below.
+  vec3 printed = clamp(c,0.,1.);
 #endif
 #endif
 #endif
@@ -748,13 +759,28 @@ void main() {
   alpha *= 1.0 - fog;
 #else
   vec3 mist = sky(max(-v.y, 0.0), 0.0) * vec3(.75,.92,.95);
-  float scatter = pow(max(dot(-v,e_sun.xyz),0.),7.);
-  c = mix(c, mist + e_sun_color.rgb*scatter*.48, fog);
-  c += e_sun_color.rgb*scatter*smoothstep(3.,47.,dist)*.075;
+  float toward = max(dot(-v,e_sun.xyz),0.);
+  float scatter = pow(toward,7.);
+  // Keep distant leaf and shingle silhouettes in the sunlit haze.
+  if(e_cast.z>.5){
+    fog *= .824;
+    mist = mix(mist,sky(max(-v.y,0.),0.)*vec3(.567,.797,1.),.82);
+    vec3 rim = e_sun_color.rgb*scatter*(.161+.45*pow(toward,52.));
+    c = mix(c,mist+rim,fog);
+    c += e_sun_color.rgb*scatter*smoothstep(3.,35.,dist)*.063;
+    c += e_sun_color.rgb*pow(toward,215.)*.362*smoothstep(4.,28.,dist);
+  }else{
+    c = mix(c, mist + e_sun_color.rgb*scatter*.42, fog);
+    c += e_sun_color.rgb*scatter*smoothstep(3.,47.,dist)*.062;
+  }
 #endif
 #endif
   // Premultiplied, so a display that ignores alpha and only adds light still dims what is faint.
-  color = vec4(encode(c), 1.0);
+  vec3 shown = encode(c);
+#if SHADE == UNLIT && defined(TEXTURED) && !defined(CUT)
+  shown = mix(shown, mix(1.055*pow(printed,vec3(1./2.4))-.055, printed*12.92, vec3(lessThan(printed,vec3(.0031308)))), clamp(m_params.x,0.,1.));
+#endif
+  color = vec4(shown, 1.0);
 #if defined(BLEND) || defined(DISSOLVE)
   color *= alpha;
 #endif
@@ -770,15 +796,51 @@ void main() {
 
 const SKY_FRAGMENT = `
 in highp vec3 v_ray;
+uniform mediump sampler2D u_noise;
+highp vec3 stardust(highp vec2 p){
+  highp vec3 h=fract(vec3(p.xyx)*vec3(.1077,.1231,.1151));
+  h+=dot(h,h.yzx+33.33);
+  return fract((h.xxy+h.yxx)*h.zyx);
+}
 out vec4 color;
 ${SKY}
 void main() {
-  // Half a step of noise hides the bands an 8-bit gradient would show.
-  highp float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  vec3 ray=normalize(v_ray);
-  float litSun = max(0.,dot(ray,e_sun.xyz));
-  vec3 glow = e_sun_color.rgb*(.25*pow(litSun,6.)+2.*pow(litSun,100.)+22.*smoothstep(.998,.9995,litSun));
-  color = vec4(encode(sky(ray.y, 0.0)+glow) + (noise - 0.5) / 255.0, 1.0);
+  highp float noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  highp vec3 ray=normalize(v_ray);
+  highp float cosSun=max(0.,dot(ray,e_sun.xyz));
+  vec3 glow=e_sun_color.rgb*(.223*pow(cosSun,6.)+1.73*pow(cosSun,103.));
+  vec3 air=sky(ray.y,0.);
+  if(e_cast.z>.5&&ray.y>0.){
+    highp float seconds=e_lamp_color.a;
+    float rain=e_cast.w;
+    float night=1.-smoothstep(.31,1.64,e_sun_color.r);
+    // The horizon is stable under head motion, including on a wide FOV.
+    // Two wind speeds keep the drifting banks from moving in lockstep.
+    highp vec2 uv=ray.xz/(ray.y+.171);
+    highp vec2 wind=vec2(seconds*.0021,seconds*.00048);
+    vec4 mass=texture(u_noise,.138*uv+wind+.23);
+    float edges=texture(u_noise,.31*uv+wind*.66+.24*mass.ba).g;
+    float wisps=texture(u_noise,.62*uv+wind*1.43).g;
+    float density=mass.g*.64+edges*.243+wisps*.117;
+    float cloud=smoothstep(.545-.26*rain,.82-.236*rain,density)*smoothstep(.014,.28,ray.y);
+    float light=clamp(1.4*mass.b+.6*mass.a-.36,0.,1.);
+    vec3 cotton=mix(air*.61,e_horizon.rgb,light*.73)+
+      e_sun_color.rgb*(.124+light*.225+.74*pow(cosSun,10.));
+    float sunlit=.155+.845*smoothstep(.36,.819,cosSun);
+    air=mix(air*vec3(.89,1.,1.136),cotton,cloud*(.57+.24*sunlit));
+    glow*=vec3(1.,.906,.643)*(1.07-cloud*.5);
+    if(night>0.){
+      highp vec2 p=ray.xz/(1.+ray.y)*157.;
+      vec3 pin=stardust(floor(p));
+      vec2 s=fract(p)-.6*pin.xy-.2;
+      float spark=smoothstep(.967,1.,pin.z)*exp(-dot(s,s)*93.);
+      float pulse=.75+.25*sin(1.55*seconds+pin.x*13.);
+      air+=spark*vec3(1.67,1.87,2.17)*pulse*night*(1.-cloud)*smoothstep(.036,.375,ray.y);
+    }
+  }
+  float disc=smoothstep(.998962,.99925,cosSun);
+  glow+=disc*mix(e_sun_color.rgb,vec3(1.),.22)*(17.-15.*e_cast.w);
+  color=vec4(encode(air+glow)+(noise-.5)/255.,1.);
 }`;
 
 /** Clears bits that would compile to the same program. */

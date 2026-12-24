@@ -67,7 +67,7 @@ export class HUD {
     const type=pictures[n];
     if(n===Msg.scanned)this.pinned=b[O.arg];
     if(n===Msg.chat){this.messageTime=0;this.radioTime=0;return}
-    if(n!==Msg.came)this.message(notice(sim),n===Msg.core?3.1:1.85,type?thumb(type,b[O.arg]):'');
+    if(n!==Msg.came&&!(n===Msg.move&&this.g.immersive?.direct))this.message(notice(sim),n===Msg.core?3.1:1.85,type?thumb(type,b[O.arg]):'');
     if(n===Msg.secret){this.say(r.secret,r.note);if(r.side)this.message(r.reward+' · '+r.benefit,5.8)}
     if(n===Msg.core&&story(b))this.say(r.story,'Field journal');
     if(n===Msg.fixed)this.say(r.solved,[5,11].includes(sim.room.id)?'Nix':'Pip');

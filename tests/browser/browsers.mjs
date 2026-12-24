@@ -71,7 +71,7 @@ export async function waitFor(p,key,value){
   await p.waitForFunction(([a,b])=>window.game.b[window.schema.Out[a]]===b,[key,value]);
 }
 export async function button(p,key){await p.locator('[data-cmd="'+key+'"]').first().click()}
-export async function hud(p,key){await p.locator('#hud [data-do="'+key+'"]').first().click()}
+export async function hud(p,key){await p.locator('[data-do="'+key+'"]:visible').first().click()}
 export async function moveToSprinkler(p){
   await p.keyboard.down('w');
   await p.waitForFunction(()=>game.b[schema.Out.z]<11.6);

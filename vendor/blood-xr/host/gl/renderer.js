@@ -427,6 +427,7 @@ export class GLRenderer {
     // The four spare environment words bound the tabletop cutaway at
     // fragment precision, including when the two eyes share a multiview pass.
     const base = ENV_AT / 4, clip = this.tabletop;
+    frameData.set(this.sunCast ?? [-.46,1.65,0,0],base+36);
     frameData[base + 15] = clip?.radius || 0;
     frameData[base + 19] = clip?.height || 0;
     frameData[base + 23] = clip?.x || 0;
@@ -786,5 +787,5 @@ export function writeEnv(out, at, env, foggy, time) {
   // Off, the lamp reaches a hundredth of a millimetre.
   out[at + 31] = reach > 0 ? 1 / (reach * reach) : 1e10;
   out[at + 35] = time;
-  for (let i = 0; i < abi.MAX_ROOMS * abi.ROOM_STRIDE; i++) out[at + 36 + i] = env[abi.ENV_ROOMS + i];
+  for (let i = 0; i < abi.MAX_ROOMS * abi.ROOM_STRIDE; i++) out[at + 40 + i] = env[abi.ENV_ROOMS + i];
 }

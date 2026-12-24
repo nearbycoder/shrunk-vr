@@ -1,5 +1,6 @@
 import { checkpoint } from './people.js';
 export { resident, checkpoint } from './people.js';
+import { fieldEquipment } from './tools.js';
 import { traveller } from './traveller.js';
 import {S,M,A,K,qx,qy,qz,rot,add,mul,pi,tau,ink,brass,steel,red,light,ivory,leaf,identity,zero,choose,shade} from './kit.js';
 import {pencil,button,bottleCap,lamp} from './construction.js';
@@ -131,22 +132,7 @@ export function common(k,options={}){
   k.bind(-2,()=>k.rod(zero,.02,1,ivory));
   k.bind(-4,()=>traveller(k,true));
   k.bind(-14,()=>traveller(k,false));
-  k.bind(-7,()=>{
-    k.soft(zero,[.66,.24,.366],red,M.lacquer);
-    for(const s of [-1,1])k.part(S.box,M.metal,steel,[s*.43,.13,0],[.59,.03,.06],identity,A.spin,33);
-    k.ball([0,0,-.15],.148,light,M.glow);
-  });
-  k.bind(-8,()=>{
-    k.soft([0,.33,0],[1.5,.4,1.96],red,M.lacquer);
-    for(const x of [-.73,.73])for(const z of [-.61,.61])k.rod([x,.31,z],.62,.31,ink,M.rubber,qz(pi/2));
-  });
-  k.bind(-9,()=>{
-    for(const s of [-1,1]){
-      k.box([s*1.5,2.26,-.1],[3.02,.055,1.67],ivory,M.clay,qz(.19*s));
-      k.line([s*.36,1.23,-.4],[s*2,2.3,-.5],.035,red);
-    }
-  });
-  k.bind(-10,()=>k.ball([0,-.05,0],[2.85,.18,3.25],leaf,M.leaf));
+  fieldEquipment(k);
   // A human sees the field station as a little tabletop installation.
   k.bind(-11,()=>{
     k.soft([0,-10,0],[506,18,425],0xb47a47,M.timber);

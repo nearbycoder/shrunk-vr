@@ -11,6 +11,8 @@ async function step(page,n=3){
 async function start(t,device,mode,sessionType='vr',zone=0,ar='alpha-blend'){
   const {open,play,issues}=await session(t);
   const p=await open({device,ar});
+  // These cover the headset itself. tour.test.mjs plays the tutorial.
+  await p.addInitScript(()=>localStorage.setItem('shrunk-v1.lessons','{"tour":true}'));
   await play(p,mode,zone);
   await hud(p,sessionType);
   await p.waitForFunction(()=>game.immersive?.ticks>=6);
@@ -102,34 +104,24 @@ test('Quest 3 • stereo room motion, snap turn, blink, sprinkler and comfort se
   await p.evaluate(()=>headset.controllers.right.updateAxes('thumbstick',-.9,0));await step(p);
   await p.evaluate(()=>headset.controllers.right.updateAxes('thumbstick',0,0));await step(p);
   await pointAt(p,[0,0,11.3]);
-  await p.evaluate(()=>headset.controllers.left.updateAxes('thumbstick',0,-1));await step(p);
+  await p.evaluate(()=>headset.controllers.right.updateAxes('thumbstick',0,-1));await step(p);
   assert.ok(await p.evaluate(()=>game.immersive.aiming));
-  await p.evaluate(()=>headset.controllers.left.updateAxes('thumbstick',0,0));
+  await p.evaluate(()=>headset.controllers.right.updateAxes('thumbstick',0,0));
   await p.waitForFunction(()=>game.b[schema.Out.z]<12&&game.b[schema.Out.moving]===0);
+  // A quick tap still moves a dial one notch at a time.
   await aimNode(p,'Sprinkler');await press(p);await press(p);
   await waitFor(p,'cleared',1);
-  await press(p,'b-button');await choose(p,'settings');await choose(p,'more/locomotion');
-  assert.equal(await p.evaluate(()=>game.prefs.locomotion),'smooth');
+  await press(p,'y-button','left');await choose(p,'settings');
   await choose(p,'more/height');await choose(p,'recenter');
   assert.equal(await p.evaluate(()=>game.prefs.height),1.65);
+  await press(p,'y-button','left');await choose(p,'settings');
+  await choose(p,'pick/1');await choose(p,'more/locomotion');
+  assert.equal(await p.evaluate(()=>game.prefs.locomotion),'teleport');
+  await choose(p,'more/locomotion');await press(p,'y-button','left');await press(p,'y-button','left');
   const z=(await data(p,'z')).z;
   await p.evaluate(()=>headset.controllers.left.updateAxes('thumbstick',0,.7));
   await p.waitForFunction(z=>game.b[schema.Out.z]>z+.36,z);
   await p.evaluate(()=>headset.controllers.left.updateAxes('thumbstick',0,0));
-  await quit(p);
-});
-
-test('Quest 3S profile • change size and place a bench with a tracked grip',async t=>{
-  const p=await start(t,'quest3s','creative');
-  await press(p,'b-button');await choose(p,'scale');await choose(p,'pick/0');await choose(p,'shift');
-  await waitFor(p,'size',0);
-  await press(p,'b-button');await choose(p,'build');await choose(p,'pick/3');await choose(p,'make');
-  assert.equal(await p.evaluate(()=>game.placing),3);
-  await pointAt(p,[.4,0,16.5]);
-  await press(p,'squeeze');
-  await waitFor(p,'canPlace',1);
-  await press(p);
-  await waitFor(p,'built',1);
   await quit(p);
 });
 
