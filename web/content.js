@@ -149,6 +149,8 @@ export function objective(b,nodes){
   if(mode===Mode.relax) return 'Explore at your own pace';
   if(b[O.end]>=5)return 'Revisit the neighbourhood';
   if(has(b[O.cores],room.id)) return room.id===chapters.length-1?'Return to the Parallax Engine':'Travel to '+chapters[room.id+1].name;
-  if(has(b[O.cleared],room.id))return nodes[b[O.target]]?.kind===Kind.ride?'Ride the '+nodes[b[O.target]].name.toLowerCase():'Recover the '+room.core.toLowerCase();
+  const target=nodes[b[O.target]];
+  if(target?.kind===Kind.ride)return 'Ride the '+target.name.toLowerCase();
+  if(has(b[O.cleared],room.id)||room.id===0&&target?.kind===Kind.core)return 'Recover the '+room.core.toLowerCase();
   return room.puzzle;
 }

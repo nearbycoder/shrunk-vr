@@ -52,6 +52,14 @@ export function toolAction(id,b){
   if(id===Gear.lens)return ['Take photo',Act.photo];
   return null;
 }
+// The two leaf ferries face opposite ways and both make return trips.
+export function ferry(b,n){
+  if(!infinite(b)&&!has(b[O.cleared],0)&&!has(b[O.gear],Gear.raft)){
+    return {locked:true,detail:'Aim the sprinkler or craft a raft'};
+  }
+  const outbound=(n.goal[2]<n.pos[2])!==(phase(b,n)>.5);
+  return {locked:false,detail:outbound?'Sun lens':'sprinkler'};
+}
 export function context(sim,forXR=false){
   const b=sim.state,id=b[O.near],n=sim.level.nodes[id],t=b[O.targetBuild],z=b[O.zone];
   if(b[O.held]>=0)return {text:z===6?'Drop seed':'Drop marble',alt:'Throw',glyph:'drop'};
@@ -95,7 +103,15 @@ export function context(sim,forXR=false){
       if(!open)detail='Find the '+sim.room.core.toLowerCase();break;
     }
     case K.anchor:verb='Catch';glyph='hook';break;
-    case K.ride:verb='Board';glyph='arrow';break;
+    case K.ride:{
+      verb='Board';glyph='arrow';
+      if(n.sub===0){
+        const route=ferry(b,n);
+        detail=route.locked?route.detail:'To the '+route.detail;
+        if(route.locked){verb='Moored ·';glyph='lock'}
+      }
+      break;
+    }
     case K.updraft:verb='Ride';glyph='up';break;
     case K.ladder:verb='Climb';glyph='up';break;
     case K.passage:verb='Enter';glyph='arrow';break;
@@ -171,7 +187,7 @@ export function notice(sim){
     [Msg.full]:'No room for more '+item.toLowerCase(),
     [Msg.ready]:'Parallax Engine ready',
     [Msg.move]:dial?.name+' · '+(dial?.amount===2?q?'On':'Off':q),
-    [Msg.lever]:'Power up the machine first',
+    [Msg.lever]:r.id===0?'Aim the red sprinkler at the yellow paddle':'Power up the machine first',
     [Msg.fixed]:q===3?'Repaired together':r.signal||powerNames[r.id],
     [Msg.dropped]:r.id===6?'Seed released':'Marble released',
     [Msg.secret]:'Note found · '+r.note,

@@ -96,6 +96,15 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
     if g.p.pos.x.abs() > g.radius || g.p.pos.z.abs() > g.radius || g.p.pos.y < -1.0 || g.p.pos.y > 65.0 {
         g.p.pos = g.home
     }
+    // Older saves can be wedged up to 0.025 body units into the side of
+    // a ledge. Only move a blocked body, and only by that small clearance.
+    let scale = g.p.scale()
+    if restore && g.p.size != SIZE_HUMAN && g.blocked(g.p.pos,scale,0.33*scale) {
+        for offset in [v(1.0,0.0,0.0),v(-1.0,0.0,0.0),v(0.0,0.0,1.0),v(0.0,0.0,-1.0)] {
+            let clear = g.p.pos.add(offset.scale(0.026*scale))
+            if !g.blocked(clear,scale,0.33*scale) { g.p.pos = clear; break }
+        }
+    }
     g.vel = math.Vec3.ZERO
     g.grounded = true
     g.held = NONE

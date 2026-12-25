@@ -3,6 +3,10 @@
 /// micro explorer from tunnelling through thin geometry.
 namespace shrunk
 
+// A shoulder that still overlaps a ledge needs support directly below it.
+// Otherwise the last few centimetres of a step can drop us inside the wall.
+const BODY_RADIUS: f32 = 0.255
+
 fn inside(a: math.Vec3, b: math.Vec3, half: math.Vec3, margin: f32) -> bool {
     in_range(a.x,b.x,half.x+margin) && in_range(a.z,b.z,half.z+margin)
 }
@@ -56,7 +60,7 @@ fn Game.floor(g: Game, at: math.Vec3, top: f32, r: f32) -> f32 {
 /// than a step is left for floor() to raise the feet onto.
 fn Game.blocked(g: Game, at: math.Vec3, scale: f32, step: f32) -> bool {
     if at.x.abs() > g.radius || at.z.abs() > g.radius { return true }
-    let r = 0.255 * scale
+    let r = BODY_RADIUS * scale
     for n in g.nodes {
         if !n.solid() || !inside(at,n.pos,n.half,r) { continue }
         if n.kind == KIND_WALL && scale <= n.param { continue }
@@ -359,7 +363,7 @@ fn Game.motion(mut g: Game, dt: f32, c: [f32]) {
     }
     if g.tether > 0.0 { g.swing(dt) }
     if g.embodied && !drive { g.sidestep(s) }
-    let r = 0.23*s
+    let r = BODY_RADIUS*s
     let stairs = (if g.grounded { 0.33 } else { 0.1 })*s
     let old = g.p.pos
     let trial = old.add(g.vel.scale(dt))

@@ -193,7 +193,7 @@ fn Game.hands(mut g: Game, dt: f32, c: [f32]) {
     let old = g.p.pos
     let step = 0.05*s
     let trial = v(old.x,std.f32.max(0.0,old.y+pull.y),old.z)
-    let floor = g.floor(trial,old.y+0.02,0.1*s)
+    let floor = g.floor(trial,old.y+0.02,BODY_RADIUS*s)
     trial.y = std.f32.max(trial.y,floor)
     if !g.blocked(trial,s,step) || trial.y <= old.y { g.p.pos = trial }
     trial = g.p.pos.add(v(pull.x,0.0,0.0))

@@ -294,7 +294,8 @@ fn Game.moving_parts(mut g: Game, dt: f32) {
         } else if n.kind == KIND_RIDE {
             // If the traveller came back another way, send the unmanned
             // platform home once the original pier is the closer one.
-            if g.vehicle != i.to_u32() && n.state == 1.0 && (n.time > 0.0 || n.home.distance(g.p.pos) < 4.0) {
+            let bank = n.sub == 0 && g.p.pos.z.abs() > RIVER_BANK && n.home.z*g.p.pos.z > 0.0
+            if g.vehicle != i.to_u32() && n.state == 1.0 && (n.time > 0.0 || bank || n.home.distance(g.p.pos) < 4.0) {
                 n.time += dt/std.f32.max(0.9,n.amount*0.7)
                 n.stride = 1.0-ease(n.time)
                 n.pos = n.home.add(n.dock().sub(n.home).scale(n.stride))
