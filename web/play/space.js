@@ -44,6 +44,10 @@ export function fromInput(input,side,wasPinched=false){
     grip=joint(0);grip.p=mul(add(thumb,index),.5);
     if(!aim)aim={p:index,q:grip.q,d:norm(sub(index,joint(6).p))};
   }
+  // A connected gamepad can keep reporting a deflected stick after both
+  // poses disappear. A phone touch or gaze pinch below isn't its pose.
+  const stickTracked=kind===A.HAND_CONTROLLER&&!!(track&(A.TRACKED_GRIP|A.TRACKED_AIM));
+  const axes=stickTracked?[input[offset+A.HAND_STICK_X],input[offset+A.HAND_STICK_Y]]:[0,0];
   // A transient pointer can represent a phone touch or a system gaze pinch.
   for(let i=0;i<2;i++){
     const k=A.IN_POINTERS+i*A.POINTER_STRIDE,kind=input[k];
@@ -51,7 +55,6 @@ export function fromInput(input,side,wasPinched=false){
       aim=poseAt(input,k+1);grip??=aim;buttons|=A.BTN_TRIGGER;
     }
   }
-  const axes=[input[offset+A.HAND_STICK_X],input[offset+A.HAND_STICK_Y]];
   let squeeze=input[offset+A.HAND_SQUEEZE],trigger=input[offset+A.HAND_TRIGGER];
   if(pinch){
     // Closing the whole hand is the most natural grab of all. Compare the
@@ -62,7 +65,7 @@ export function fromInput(input,side,wasPinched=false){
     squeeze=clamp((1.02-curl)/.5,0,1);trigger=clamp(1-(Math.hypot(...sub(joint(4).p,joint(9).p))-.012)/.05,0,1);
     if(squeeze>.7)buttons|=A.BTN_SQUEEZE;
   }
-  return {side,kind,aim,grip,buttons,axes,pinch,squeeze,trigger,joint:pinch?joint:null};
+  return {side,kind,aim,grip,buttons,axes,stickTracked,pinch,squeeze,trigger,joint:pinch?joint:null};
 }
 
 // A similarity from physical metres into the miniature room. Scale the eye

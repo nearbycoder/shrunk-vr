@@ -25,6 +25,8 @@ The released game runs in a WebXR browser. Its simulation, interaction rules, vi
 | Take a photo | Lift the camera from your chest, frame, let go | Same |
 | Jump, glide, get off | **A** | Pinch towards the ground to get off a mount |
 
+If tracking drops, walking and smooth turning slow or stop until the controller comes back into view. To Blink or snap turn again, centre the stick first. If you were pinching, open your hand and start a new gesture.
+
 The **Comfort** page has your height, arm reach (how far your hands stretch past your own), grab distance, walking speed, snap angle, blink-only movement, how rides and the grapple move, a vignette and the primary hand. Holding both arms out with both hands closed during the tutorial measures your reach. Room-scale steps move the game's body, and the separation of the virtual eyes scales with it.
 
 5. If there is no tracked pointer, hold your head still over **Enable aim**. A ring shows how long remains before selection. Look away before repeating. The strip has buttons for turning and **Blink** for teleport. The option can also be set in **Comfort** before entering XR. Head pointing uses the view direction. It needs no eye data.

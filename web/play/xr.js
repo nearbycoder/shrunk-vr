@@ -29,6 +29,7 @@ export class Headset {
     this.g=g;this.sim=g.sim;this.renderer=g.stage.renderer;
     this.ar=type==='ar';this.space=new Space();this.raw=new Float32Array(A.IN_WORDS);
     this.snap=true;this.turn=0;this.prev=[0,0];this.aiming=false;this.teleport=false;
+    this.stickReady=[true,true];
     this.last=0;this.lastHead=null;this.shade=0;this.ticks=0;this.island=false;
     this.dwell=new Dwell();this.untracked=0;
     this.grow=1;this.torso=0;this.torsoView=0;this.flash=0;this.mark=null;this.love=[];this.pushed='';
@@ -148,6 +149,18 @@ export class Headset {
     card.p=add(head.p,rotate(card.q,[0,0,big?-1.15:-1.06]));
     return card;
   }
+  // Losing tracking is never a release. Walking can resume immediately,
+  // but a snap or Blink needs a fresh gesture from the affected side.
+  trackMotion(side,hand){
+    if(!hand?.stickTracked)this.stickReady[side]=false;
+    else if(!this.stickReady[side]&&Math.hypot(...hand.axes)<.25)this.stickReady[side]=true;
+    const h=this.grasp?.hands[side];
+    if(h?.hold?.type==='step'||h?.hold?.type==='swivel'){
+      if(hand?.joint)return;
+      this.grasp.cancel(h);h.waitOpen=true;
+    }
+    if(this.guide===side&&(!hand?.stickTracked||!hand.aim))this.aiming=false;
+  }
   motion(dt,hands,p,s){
     const {g,sim}=this,c=sim.controls,b=g.b,opts=g.prefs;
     const [lx,ly]=hands[0].axes,[rx,ry]=hands[1].axes;
@@ -161,7 +174,7 @@ export class Headset {
         if(opts.snap===0){
           this.turn-=adjusted(rx)*dt*1.84;
           if(Math.abs(rx)>.6)this.lessons.event('pivot');
-        }else if(this.snap&&Math.abs(rx)>.69){this.snap=false;this.pivot(-Math.sign(rx))}
+        }else if(this.snap&&this.stickReady[1]&&Math.abs(rx)>.69){this.snap=false;this.pivot(-Math.sign(rx))}
         if(Math.abs(rx)<.3)this.snap=true;
       }
       this.measure();
@@ -188,14 +201,11 @@ export class Headset {
     this.ray=ray;
     if(g.paused||g.busy)return;
     if(this.direct){this.walk(dt,hands);return}
+    // Head pointing starts Blink explicitly from the strip. It must never
+    // inherit a controller's landing spot or release.
     if(opts.locomotion==='smooth'||this.ar){
       c[C.strafe]=adjusted(lx);c[C.forward]=-adjusted(ly);
       if(this.ar)sim.yaw-=dt*adjusted(rx)*1.42;
-    }else{
-      if(Math.hypot(lx,ly)>.59)this.aiming=true;
-      if(this.aiming&&Math.hypot(lx,ly)<.25){
-        this.aiming=false;this.move(ray);
-      }
     }
     c[C.run]=+(!!(hands[0].buttons&A.BTN_STICK));
     c[C.glide]=+(!!(hands[1].buttons&A.BTN_PRIMARY));
@@ -242,8 +252,8 @@ export class Headset {
       const pace=.65*g.prefs.pace;
       c[C.strafe]=clamp(adjusted(lx)*pace,-1,1);c[C.forward]=clamp(-adjusted(ly)*pace,-1,1);
       c[C.run]=+(!!(hands[0].buttons&A.BTN_STICK));
-    }else if(Math.hypot(lx,ly)>.59&&!this.aiming){this.aiming=true;this.guide=0}
-    if(ry<-.72&&Math.abs(rx)<.55&&!this.aiming){this.aiming=true;this.guide=1}
+    }else if(this.stickReady[0]&&hands[0].aim&&Math.hypot(lx,ly)>.59&&!this.aiming){this.aiming=true;this.guide=0}
+    if(this.stickReady[1]&&hands[1].aim&&ry<-.72&&Math.abs(rx)<.55&&!this.aiming){this.aiming=true;this.guide=1}
     const hand=hands[this.guide??0];
     if(!this.aiming||hand.joint||!hand.aim)return;
     const ray=this.space.ray(hand.aim);
@@ -403,7 +413,6 @@ export class Headset {
       return;
     }
     if(use&&this.teleport){this.teleport=false;this.move(this.ray);return}
-    if(use&&this.aiming){this.aiming=false;this.move(this.ray);return}
     if(use||p.press&A.BTN_SQUEEZE)sim.tick(0,false);
     if(hands[1].press&A.BTN_PRIMARY)g.do('jump');
     if(hands[0].press&A.BTN_PRIMARY)this.photo();
@@ -608,6 +617,7 @@ export class Headset {
     try{
       const pose=frame.getViewerPose(xr.space);
       if(!pose||renderer.lost||xr.session.visibilityState==='hidden'){
+        this.trackMotion(0);this.trackMotion(1);
         this.lastHead=null;this.last=0;return;
       }
       const dt=clamp((now-(this.last||now-11))*.001,0,.067);
@@ -617,6 +627,7 @@ export class Headset {
       const head=this.head=poseAt(raw,A.IN_HEAD);
       const hands=[0,1].map(side=>{
         const hand=fromInput(raw,side,this.prev[side]&A.BTN_TRIGGER);
+        this.trackMotion(side,hand);
         hand.press=hand.buttons&~this.prev[side];hand.lastGrip=this.grips?.[side];
         this.prev[side]=hand.buttons;
         return hand;
