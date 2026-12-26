@@ -17,13 +17,13 @@ for(const height of [1.1,1.8]){
     await rest();await a.ev(()=>game.immersive.calibrate());await a.step();
     assert.equal(await a.out('factor'),1);
     assert.ok(Math.abs(await a.ev(()=>game.immersive.space.world[1])-height)<.001);
-    await a.walk(-1.64,9.52,.14);
+    await a.walk(-1.64,9.96,.14);
     await a.aim('right',await a.find('Sprinkler'));
     await a.tap('right','trigger');await a.tap('right','trigger');
     await a.until(()=>game.b[schema.Out.cleared]&1);
     const x=await a.out('x');
     const grip=async(side,dx)=>{
-      await a.palm(side,await a.ev(p=>game.immersive.space.inverse(p),[x+dx,1.61,8.99]));
+      await a.palm(side,await a.ev(p=>game.immersive.space.inverse(p),[x+dx,1.61,9.63]));
       await a.close(side,'squeeze');
     };
     const pull=async(side,n)=>{

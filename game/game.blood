@@ -176,6 +176,8 @@ struct Game {
     start: math.Vec3 = math.Vec3.ZERO
     destination: math.Vec3 = math.Vec3.ZERO
     duration: f32 = 0.0
+    boarded: f32 = 0.17
+    docked: f32 = 0.83
     elapsed: f32 = 0.0
     action: u32 = ACT_NONE
     near: u32 = NONE

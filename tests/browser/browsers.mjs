@@ -38,6 +38,8 @@ export async function session(t){
         if(${android})setup.controllerConfig=undefined;
         if(${small})setup.userAgent=setup.userAgent.replace('Quest 3','Quest 3S');
         window.headset=new IWER.XRDevice(setup);
+        // IWER reports two views in mono too, but the second viewport is empty.
+        headset.stereoEnabled=true;
         headset.installRuntime({forceInstall:true});
         headset.position.set(0,1.6,0);
         if(${android}){

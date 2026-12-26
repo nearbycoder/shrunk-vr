@@ -70,6 +70,27 @@ fn Game.blocked(g: Game, at: math.Vec3, scale: f32, step: f32) -> bool {
     false
 }
 
+// An old save can overlap the edge of a ledge or the extended sprinkler
+// housing. A camp set while microscopic also needs room for an ant on reset.
+// Only move a blocked body, and take the shortest clear step to a face.
+fn Game.clearance(g: Game, at: math.Vec3) -> math.Vec3 {
+    let s = g.p.scale()
+    if g.p.size == SIZE_HUMAN || !g.blocked(at,s,0.33*s) { return at }
+    let pad = BODY_RADIUS*s + 0.001
+    let best = 0.67 + pad
+    let clear = at
+    for n in g.nodes {
+        if !n.solid() || !inside(at,n.pos,n.half,pad) { continue }
+        let x = n.pos.x + (n.half.x+pad)*(if at.x < n.pos.x { -1.0 } else { 1.0 })
+        let z = n.pos.z + (n.half.z+pad)*(if at.z < n.pos.z { -1.0 } else { 1.0 })
+        for trial in [v(x,at.y,at.z),v(at.x,at.y,z)] {
+            let gap = trial.distance(at)
+            if gap < best && !g.blocked(trial,s,0.33*s) { best = gap; clear = trial }
+        }
+    }
+    clear
+}
+
 /// Bodies have weight in the headset: walking into a beetle slides around it.
 fn Game.sidestep(mut g: Game, s: f32) {
     for n in g.nodes {
@@ -115,10 +136,13 @@ fn Game.detach(mut g: Game) {
     g.gliding = false
 }
 
-/// Comfort travel and rides use the same endpoints. In comfort mode the transition
-/// happens in the dark, without moving the horizon or rotating the viewer.
-/// A live trip is seen through even in comfort mode: a slow deck underfoot, or
-/// the last pull of an arm onto a ledge.
+// Match the slower pace of walking at the smallest scale.
+fn Game.trip_pace(g: Game) -> f32 {
+    std.f32.min(1.0,std.f32.sqrt(g.p.scale()))
+}
+
+/// All travel settings share endpoints. Gentle keeps the deck in view while
+/// Blink moves the player in the dark without rotating the viewer.
 fn Game.go(mut g: Game, to: math.Vec3, seconds: f32, route: u32, live: bool = false) {
     if to.x.abs() > g.radius || to.z.abs() > g.radius { g.tell(MSG_UNLANDABLE); return }
     g.detach()
@@ -127,6 +151,10 @@ fn Game.go(mut g: Game, to: math.Vec3, seconds: f32, route: u32, live: bool = fa
     g.destination = to
     g.elapsed = 0.0
     g.duration = if (g.comfort && !live) || seconds < 0.1 { 0.32 } else { seconds }
+    if g.gentle && g.duration > 0.33 {
+        // Long grapples, ziplines and ladders need more time than short ones.
+        g.duration = std.f32.max(g.duration,g.start.distance(to)*0.15)/g.trip_pace()
+    }
     g.route = route
     g.invuln = g.duration + 0.6
 }
@@ -169,24 +197,47 @@ fn Node.seat(n: Node, scale: f32) -> math.Vec3 {
     n.pos.add(v(0.0,0.117,0.0))
 }
 
+fn Game.board(mut g: Game, index: u32, n: Node) {
+    let pier = n.home.add(v(0.0,-n.home.y,if n.home.z < n.goal.z { -2.13 } else { 2.13 }))
+    let dest = if n.state == 0.0 { n.goal } else { pier }
+    g.go(dest,std.f32.max(0.5,n.amount),KIND_RIDE,g.gentle)
+    g.vehicle = index
+    g.boarded = 0.17
+    g.docked = 0.83
+    if g.gentle {
+        // A long step off the lift should not be faster than the lift itself.
+        // Leave the authored deck speed alone and budget each step separately.
+        let seat = n.seat(g.p.scale())
+        let dock = if n.state == 0.0 { n.dock() } else { n.home }
+        let pace = 4.1*g.trip_pace()
+        let start = std.f32.max(0.17*g.duration,g.start.distance(seat)/pace)
+        let end = std.f32.max(0.17*g.duration,dest.distance(dock.add(seat.sub(n.pos)))/pace)
+        g.duration = start + g.duration*0.66 + end
+        g.boarded = start/g.duration
+        g.docked = 1.0-end/g.duration
+        g.invuln = g.duration+0.6
+    }
+    g.tell(MSG_RIDING,20+g.p.zone)
+}
+
 // Board at the pier, travel along the authored line and step onto dry ground.
 // The vehicle is addressed explicitly. Two nearby craft never share a rider.
 fn Game.passenger(mut g: Game, t: f32) {
     let i = g.vehicle.to_u64()
     let n = g.nodes[i]
     let forward = n.state < 0.5
-    let along = if g.duration <= 0.33 { flag(t >= 0.5) } else { ease((t-0.17)/0.66) }
+    let along = if g.duration <= 0.33 { flag(t >= 0.5) } else { ease((t-g.boarded)/(g.docked-g.boarded)) }
     n.stride = if forward { along } else { 1.0-along }
     n.pos = n.home.add(n.dock().sub(n.home).scale(n.stride))
     if n.sub == 3 { n.pos.y = clip(5.0-n.pos.z,0.0,14.12)*0.34+0.56 }
     if g.duration > 0.33 {
         let seat = n.seat(g.p.scale())
-        if t < 0.17 {
-            let climb = t/0.17
+        if t < g.boarded {
+            let climb = t/g.boarded
             g.p.pos = g.start.add(seat.sub(g.start).scale(ease(climb)))
             if n.sub == 3 { g.p.pos.y = g.start.y+(seat.y-g.start.y)*ease(climb*1.83) }
-        } else if t > 0.83 {
-            let step = (t-0.83)/0.17
+        } else if t > g.docked {
+            let step = (t-g.docked)/(1.0-g.docked)
             g.p.pos = seat.add(g.destination.sub(seat).scale(ease(step)))
             if n.sub == 3 { g.p.pos.y = seat.y+(g.destination.y-seat.y)*ease((step-0.44)*1.79) }
         }
@@ -204,12 +255,15 @@ fn Game.trip(mut g: Game, dt: f32) {
     let t = clip(g.elapsed/g.duration, 0.0, 1.0)
     let eased = t*t*(3.0-2.0*t)
     if g.duration <= 0.33 {
-        g.blink = 0.25 * (1.0 - (2.0*t - 1.0).abs())
+        // At the maximum 67 ms frame interval both sides of the jump must
+        // still be fully covered. Only ease the outer edges of the blink.
+        g.blink = 0.25 * ease(std.f32.min(t,1.0-t)/0.29)
         if t >= 0.5 { g.p.pos = g.destination }
     } else {
         let arc = if g.route == KIND_ANCHOR { 2.8 } else if g.route == KIND_LADDER { 0.2 } else { 0.0 }
         g.p.pos = g.start.add(g.destination.sub(g.start).scale(eased))
-        g.p.pos.y += arc*4.0*t*(1.0-t)
+        let arch = 4.0*t*(1.0-t)
+        g.p.pos.y += arc*(if g.gentle { arch*arch } else { arch })
     }
     if g.route == KIND_RIDE && g.vehicle.to_u64() < g.nodes.len() { g.passenger(t) }
     if g.elapsed >= g.duration {
@@ -225,8 +279,8 @@ fn Game.trip(mut g: Game, dt: f32) {
 
 fn Game.rescue(mut g: Game, lost: bool) {
     g.detach()
-    g.p.pos = g.p.spawn
     g.p.size = SIZE_ANT
+    g.p.pos = g.clearance(g.p.spawn)
     g.park_rides()
     g.hanging = false
     g.grounded = false
@@ -319,22 +373,46 @@ fn Game.jump(mut g: Game) {
     g.grace = 0.0
 }
 
-fn Game.blink_to(mut g: Game, to: math.Vec3) {
+// Freestanding instruments straddle walkable paths. The face projects
+// towards the player, while the back of the case is shallower.
+fn Node.inside_panel(n: Node, eye: math.Vec3) -> bool {
+    if n.kind != KIND_CONTROL || (n.flags & 1) == 0 || !n.visible { return false }
+    let d = eye.sub(n.pos)
+    d.x.abs() < n.half.x+0.1 && d.y.abs() < n.half.y+0.18 && d.z > -0.73 && d.z < n.half.z+0.14
+}
+
+// Both the aiming arc and the actual step test the whole route. In
+// particular, the last sliver of river can fall between path samples.
+fn Game.landing(g: Game, to: math.Vec3) -> (u32, math.Vec3) {
     let s = g.p.scale()
-    if g.p.size == SIZE_HUMAN || g.p.pos.distance(to) > 8.0*std.f32.sqrt(s) + 0.5 { g.tell(MSG_UNLANDABLE); return }
-    let h = g.floor(to,g.p.pos.y+1.0*s,0.0)
+    if g.duration > 0.0 || g.p.size == SIZE_HUMAN || g.p.pos.distance(to) > 8.0*std.f32.sqrt(s) + 0.5 { return (MSG_UNLANDABLE,to) }
+    let h = g.floor(to,g.p.pos.y+s,0.0)
     let at = v(to.x,h,to.z)
-    if (at.y-to.y).abs() > 0.45*s || g.blocked(at,s,0.1*s) { g.tell(MSG_UNLANDABLE); return }
-    for i in 1..12u64 {
-        let sample = g.p.pos.add(at.sub(g.p.pos).scale(i.to_f32()/12.0))
-        if g.blocked(sample,s,1.0*s) { g.tell(MSG_BLOCKED); return }
-        for n in g.nodes {
-            if n.kind == KIND_WATER && n.visible && inside(sample,n.pos,n.half,0.0) && sample.y < 0.1 && !g.p.geared(GEAR_RAFT) && s < 2.0 {
-                g.tell(MSG_UNLANDABLE)
-                return
-            }
-        }
+    if (at.y-to.y).abs() > 0.45*s || g.blocked(at,s,0.1*s) { return (MSG_UNLANDABLE,at) }
+    let eye = at.add(v(0.0,1.6*s,0.0))
+    for n in g.nodes {
+        if n.inside_panel(eye) { return (MSG_UNLANDABLE,at) }
     }
+    let dry = !g.p.geared(GEAR_RAFT) && g.p.size < SIZE_INSECT
+    for i in 1..13u64 {
+        let sample = if i == 12 { at } else { g.p.pos.add(at.sub(g.p.pos).scale(i.to_f32()/12.0)) }
+        if g.blocked(sample,s,s) { return (MSG_BLOCKED,at) }
+        if dry && g.current(sample) != 0.0 { return (MSG_SLIP,at) }
+    }
+    (MSG_NONE,at)
+}
+
+@export("shrunk_blink_error")
+pub fn shrunk_blink_error(h: u64, x: f32, y: f32, z: f32) -> u32 {
+    let (lease, s) = open(h)
+    let (error, at) = s.game.landing(v(x,y,z))
+    close(move lease,move s)
+    error
+}
+
+fn Game.blink_to(mut g: Game, to: math.Vec3) {
+    let (error, at) = g.landing(to)
+    if error != MSG_NONE { g.tell(error); return }
     g.go(at,0.0,KIND_WAYMARK)
 }
 

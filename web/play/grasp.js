@@ -135,7 +135,13 @@ export class Grasp {
     for(const n of this.ledges){
       if(!isVisible(b,n))continue;
       const p=sim.target(n.id);
-      if(length([0,1,2].map(i=>Math.max(0,Math.abs(at[i]-p[i])-n.half[i])))<.17*s)return true;
+      if(length([0,1,2].map(i=>Math.max(0,Math.abs(at[i]-p[i])-n.half[i])))>=.17*s)continue;
+      // Aiming at a working wheel takes priority over climbing its casing.
+      if(h.hover?.n.kind===K.control){
+        const center=sim.target(h.hover.id);
+        if([0,1,2].every(i=>Math.abs(center[i]-p[i])<=n.half[i]))continue;
+      }
+      return true;
     }
     for(let i=0;i<b[O.built];i++){
       const j=L.builds+i*L.buildStride;

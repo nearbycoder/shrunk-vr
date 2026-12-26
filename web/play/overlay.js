@@ -124,7 +124,10 @@ export class Overlay {
   teleport(ray,dest,valid=true){
     const color=valid?mint:red;
     this.band(dest,identity,.47,color,1);
-    this.band(dest,identity,.352,color,1);
+    if(valid)this.band(dest,identity,.352,color,1);
+    else for(const s of [-1,1]){
+      this.line(add(dest,[-.13,.012,s*.13]),add(dest,[.13,.012,-s*.13]),.035,color,3);
+    }
     let p=ray.p;
     const length=Math.min(2,Math.hypot(...sub(dest,p))*.23);
     for(let i=1;i<=18;i++){

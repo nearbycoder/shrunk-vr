@@ -141,7 +141,7 @@ export class HUD {
     const p=b[O.moving]>0?null:context(sim);
     const e=$('context');
     $('crosshair').classList.toggle('ready',!!p&&!p.disabled);
-    show(e,!!p&&prefs.labels);
+    show(e,!!p&&prefs.labels&&(!p.disabled||b[O.target]===b[O.near]));
     show($('other'),!!p?.alt);
     set($('other'),icon(b[O.held]>=0?'send':'rotate',23));
     if(!p)return;
@@ -181,6 +181,8 @@ export class HUD {
   update(dt){
     const g=this.g,{sim,prefs}=g,b=sim.state;
     this.messageTime-=dt;this.helpTime-=dt;this.radioTime-=dt;this.resample-=dt;
+    // A corrected aim can land long before the last warning times out.
+    if(this.messageTime>0&&b[O.moving]&&[Msg.slip,Msg.blocked,Msg.unlandable].includes(b[O.notice])&&this.toast===notice(sim))this.messageTime=0;
     if(g.immersive)return;
     $('hurt').style.opacity=b[O.danger]*.75;
     $('blink').style.opacity=clamp(b[O.blink]*5,0,1);

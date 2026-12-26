@@ -217,7 +217,7 @@ fn Game.hands(mut g: Game, dt: f32, c: [f32]) {
             g.hanging = false
             g.haul = 0.0
             g.fling = math.Vec3.ZERO
-            g.go(to,0.42,KIND_LADDER,true)
+            g.go(to,0.42,KIND_LADDER,g.gentle)
             g.tell(MSG_FRESH)
             return
         }

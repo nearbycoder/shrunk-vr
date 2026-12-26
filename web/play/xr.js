@@ -2,7 +2,7 @@ import * as A from '../bxr/abi.js';
 import { openSession } from '../bxr/xr/session.js';
 import { createXRInput } from '../bxr/xr/input.js';
 import { createQuality } from '../bxr/xr/adapt.js';
-import { Out as O, Act, Control as C, Kind as K, Gear, Size } from '../schema.js';
+import { Out as O, Act, Control as C, Kind as K, Gear, Size, Msg } from '../schema.js';
 import { has } from '../content.js';
 import { add, sub, mul, rotate, qmul, qx, qy, rot, norm, clamp, flatView, pi } from '../engine/view.js';
 import { Space, yawOf, pitchOf, poseAt, panelHit, fromInput, point, landing, dot, floorAt } from './space.js';
@@ -248,7 +248,7 @@ export class Headset {
     if(!this.aiming||hand.joint||!hand.aim)return;
     const ray=this.space.ray(hand.aim);
     this.ray=ray;
-    if(Math.hypot(...hand.axes)<.25){this.aiming=false;this.move(ray);lessons.event('blink')}
+    if(Math.hypot(...hand.axes)<.25){this.aiming=false;this.move(ray)}
   }
   // Arm reach. Hands near the body stay true, and the last stretch of the arm
   // carries them further, so a pocket or the mouth never moves out of place.
@@ -288,7 +288,10 @@ export class Headset {
       else if(hot)key=slate.page+'|'+hot;
       else if(!slate.big&&!hit){
         if(this.placing)key='desk';
-        else if(this.teleport&&landing(this.sim,ray,this.ar))key='move';
+        else if(this.teleport){
+          const dest=landing(this.sim,ray,this.ar);
+          if(dest&&!this.sim.blinkError(dest))key='move';
+        }
         else if(g.placing>=0)key=b[O.canPlace]?'build':'';
         else if(b[O.held]>=0)key='release';
         else if(b[O.near]>=0)key='use/'+b[O.near];
@@ -304,7 +307,28 @@ export class Headset {
     const dest=landing(this.sim,ray,this.ar);
     if(!dest){this.g.hud.message('Aim at a clear spot');return}
     if(this.g.b[O.riding]>=0&&this.direct){this.g.act(Act.use);return}
+    if(this.g.b[O.moving])return;
     this.sim.controls.set(dest,C.targetX);this.g.act(Act.teleport);
+    if(this.g.b[O.moving])this.lessons?.event('blink');
+  }
+  blinkPreview(aim){
+    const {sim,space,g}=this;
+    if(!aim)return;
+    if(this.direct&&g.b[O.riding]>=0){
+      if(g.prefs.labels)this.note({title:'Release to dismount',point:true});
+      return;
+    }
+    const dest=landing(sim,this.ray,this.ar);
+    const error=dest?sim.blinkError(dest):Msg.unlandable;
+    this.landingHint=error===Msg.slip?'Strong current':error===Msg.blocked?'Path blocked':error?'No landing here':
+      this.aiming?'Release to blink':'Select a landing spot';
+    if(!dest)return;
+    const at=space.inverse(dest);
+    this.overlay.teleport(aim,at,!error);
+    if(this.direct&&g.prefs.labels)this.note({
+      at:add(at,[0,.3,0]),title:this.landingHint,bad:!!error,
+      text:error===Msg.slip?'Aim for dry ground':error?'Try a closer, clear spot':''
+    });
   }
   photo(){
     const head=this.space.ray(this.head),c=this.sim.controls;
@@ -410,11 +434,8 @@ export class Headset {
     if(this.ar)for(const hand of hands)if(hand.grip)o.ball(hand.grip.p,.011,hand===p?0xffd257:0x78e2c5,[0,0,0,1],1);
     if(this.placing)o.outline(this.table.position,qy(this.table.yaw),65/this.table.scale,this.table.detected?0x68ffe2:0xffcd64);
     const aim=p.aim||head,at=b[O.near]>=0?sim.target(b[O.near]):null;
-    if(this.aiming||this.teleport){
-      const dest=landing(sim,this.ray,this.ar);
-      if(dest)o.teleport(aim,space.inverse(dest));
-    }else if(this.placing&&!slate.big&&p.aim)o.pointer(aim,this.table.position,true);
-    else if(p.aim){
+    if(this.placing&&!slate.big&&p.aim)o.pointer(aim,this.table.position,true);
+    else if(!this.aiming&&!this.teleport&&p.aim){
       let d=1.56;
       if(!slate.big&&at){
         const to=sub(space.inverse(at),aim.p);
@@ -467,10 +488,6 @@ export class Headset {
     if(direct){
       bench.draw(dt);grasp.draw(dt);
       if(slate.big)props.hide(Slot.dial,2);else wrist.draw(dt);
-      if(this.aiming){
-        const hand=hands[this.guide??0],dest=landing(sim,this.ray);
-        if(dest&&hand?.aim)o.teleport(hand.aim,space.inverse(dest));
-      }
       if(!slate.big)this.reticles(o);
     }else{bench.t=0;bench.on=false;bench.draw(0);props.hide(Slot.gloves,PARTS*2);props.hide(Slot.held,2);props.hide(Slot.dial,2);props.hide(Slot.camera)}
     if(!slate.big&&!g.busy){
@@ -499,6 +516,7 @@ export class Headset {
     for(const h of grasp.hands){
       if(!h.on)continue;
       const hit=h.hover;
+      if(hit&&grasp.hands[1-h.side].hold?.id===hit.id)continue;
       if(!h.hold&&hit&&!lessons.blocks(hit.id)&&!lessons.locks('take')&&!this.aiming){
         const at=space.inverse(this.sim.target(hit.id)),r=Math.max(hit.n.half[0],hit.n.half[2])/space.scale;
         if(!hit.near&&h.input.aim)o.pointer(h.aim,at,true);
@@ -507,7 +525,7 @@ export class Headset {
         o.line(h.aim.p,add(h.aim.p,mul(h.aim.d,.24)),.0016,0xfff9d2,3,.28);
       }
       if(this.pip.hover&&this.pip.hoverSide===h.side&&this.pip.at)o.pointer(h.aim,this.pip.at,true);
-      if(said||lessons.arriving||!this.g.prefs.labels)continue;
+      if(this.aiming||said||lessons.arriving||!this.g.prefs.labels)continue;
       if(!h.hold&&hit&&(lessons.blocks(hit.id)||lessons.locks('take')))continue;
       const tag=grasp.tag(h);
       if(tag){this.note(tag);said=true}
@@ -522,12 +540,17 @@ export class Headset {
       p=dest?add(space.inverse(dest),[0,.42,0]):add(head.p,mul(head.d,1));
     }else if(n.id!==undefined){
       const node=this.sim.level.nodes[n.id];
+      if(!node)return;
       p=add(space.inverse(this.sim.target(n.id)),[0,Math.min(node.half[1]/space.scale,.8)+.1,0]);
     }
-    const d=sub(p,head.p),far=length(d),k=clamp(far,.42,2.6);
-    // Never let a label sit inside something it names, or above the eyeline.
-    p=add(head.p,mul(d,k/far));
-    if(n.at)p=add(p,[0,.085*k,0]);
+    // Keep nearby action cards readable even when seated under a tall prop.
+    // Limit the angle in the viewer's frame, so looking down still works.
+    const [x,y,z,w]=head.q,d=rotate([-x,-y,-z,w],sub(p,head.p));
+    const far=length(d),k=clamp(far,.65,2.3);
+    if(far<.001||d[2]>0)return;
+    const depth=Math.max(.01,-d[2]);
+    const ray=norm([clamp(d[0]/depth,-.57,.57),clamp(d[1]/depth+(n.at?.085:0),-.4,.36),-1]);
+    p=add(head.p,rotate(head.q,mul(ray,k)));
     this.sign(o,n,p,k);
   }
   sign(o,n,p,k){
@@ -537,7 +560,7 @@ export class Headset {
       if(n.text)v.text(n.text,w/2,103,34,cream,700,undefined,'center',w-50);
     });
     const to=norm(sub(head.p,p)),q=qmul(qy(Math.atan2(to[0],to[2])),qx(-Math.asin(clamp(to[1],-1,1))));
-    o.card(Note.tag,p,q,.27*k,.27*k*150/680);
+    o.card(Note.tag,p,q,.31*k,.31*k*150/680);
   }
   toast(o,dt){
     const {hud}=this.g,{head}=this;
@@ -640,6 +663,7 @@ export class Headset {
       if(this.ar&&sim.x.input[A.IN_BLEND]===A.BLEND_OPAQUE)sim.x.input[A.IN_BLEND]=A.BLEND_ALPHA;
       this.overlay.start(space);
       g.hud.update(play?dt:0);
+      if(!slate.big&&(this.aiming||this.teleport))this.blinkPreview(direct?hands[this.guide??0].aim:p.aim||head);
       if(slate.big||!direct)slate.paint(hot);
       if(this.props){this.scenery(hands,hit,hot,dt,play);this.props.flush(space)}
       if(!direct)this.ornaments(hands,p,this.slatePose||this.fitSlate(0),hit,hot,dt);

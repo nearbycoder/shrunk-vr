@@ -32,6 +32,18 @@ The **Comfort** page has your height, arm reach (how far your hands stretch past
 
 Tracking and anchors depend on the browser and on permission. Surfaces are placements for the simulation. Furniture geometry does not become a custom collision mesh. Session anchors are released on exit. The [Android XR browser guide](https://developer.android.com/develop/xr/web) describes the runtime APIs.
 
+## A low-motion route to the Sun lens
+
+In **Comfort**, set **Movement** to **Blink only** and **Rides and grapple** to **Blink**. Aim for the mint rings. A red cross means you need another landing spot. **Gentle** keeps the ride in view and eases you on and off the vehicle.
+
+Blink towards the red sprinkler wheel. Grab the rim and turn the white marker to the gold stop, or point and squeeze twice. Wait for **Ferry ready**. Blink to the bank, point at the leaf ferry and squeeze to cross. Follow the brass marker to the Sun lens, pull it towards you and put it over your shoulder.
+
+On a screen, press **T** or tap **Blink**. Look down for a shorter step. Use **E** or the hand button to turn the wheel, board and recover the lens. Turn off **Animated rides** for a quick crossing. The game also follows your device’s reduced motion setting.
+
+## Returning to the trail
+
+Grab the lantern at Pip’s camp to set a checkpoint. If you leave during a crossing, you’ll return to safe ground with your repairs intact. Each of the six side letters unlocks a postal hatch. Open the journal to see your reward and take the shortcut to the hatch on the main trail. Choose the room itself on the map to visit its usual entrance.
+
 ## Test coverage
 
 | Test bed | Exercises | Limit |

@@ -125,8 +125,8 @@ export class Slate {
   back(){this.page&&this.page!=='home'?this.open('home'):this.big?this.close():this.open()}
   paint(hover=''){
     const {g,xr}=this,sim=g.sim,b=sim.state,v=this.view;
-    const info=xr.aiming?'Release to teleport':g.placing>=0?structures[g.placing].name+(b[O.canPlace]?' · Confirm':' · Blocked'):
-      xr.placing?'Aim at a surface, then select':xr.teleport?'Select a landing spot':g.prefs.labels?context(sim,true)?.text||'':'';
+    const info=xr.aiming||xr.teleport?xr.landingHint:g.placing>=0?structures[g.placing].name+(b[O.canPlace]?' · Confirm':' · Blocked'):
+      xr.placing?'Aim at a surface, then select':g.prefs.labels?context(sim,true)?.text||'':'';
     const headline=g.busy?'Travelling…':g.hud.messageTime>0?g.hud.toast:
       g.hud.radioTime>0&&g.prefs.captions?g.hud.radio:task(sim,g.hud.pinned);
     const stats=[Math.ceil(b[O.hp]),Math.ceil(b[O.food]),sizes[b[O.size]].height,g.prefs.showFPS?Math.round(xr.quality.fps):0].join('/');

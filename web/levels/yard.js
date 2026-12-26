@@ -82,7 +82,9 @@ function sprinkler(k){
   for(let i=0;i<=19;i++)points.push([-1.65-1.67*i,.419,7.97+1.58*Math.sin(i*.58)]);
   k.cord(points,1.16,0x319967,M.rubber);
   for(let i=0;i<5;i++)k.rod([-2.52-i*.17,.56,8.197],1.29,.126,brass,M.metal,qz(pi/2));
-  k.wall([-1.66,.8,8.55],[1.51,1.67,.79]);
+  // The hub projects past the body. Keep the back edge at 8.155 and
+  // stop the player's eyes in front of the brass stud at 9.595.
+  k.wall([-1.66,.8,8.885],[1.51,1.67,1.46]);
   // The winch carries the two towing lines past thread guides on each bank.
   k.cord([[-.759,1.24,2.196],[-.73,.876,4.793],[-.732,.953,5.04]],.043,0xf6d1a3,M.linen);
   for(const z of [-4.81,4.81]){

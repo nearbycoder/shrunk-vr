@@ -212,10 +212,10 @@ test('Tracked hands • pull, eat, step, turn, open the pack and turn the wheel 
   await a.rest();await a.palm('right',[h[0]+.2,h[1]-.05,h[2]+.08]);await a.close();
   await a.palm('right',[h[0]+.1,h[1]-.3,h[2]-.35]);await a.release();await a.rest();
   assert.equal(await a.ev(()=>game.immersive.bench.on),false);
-  await a.tp(-1.46,9.62);await a.face([-1.66,0,8.6]);
+  await a.tp(-1.46,9.98);await a.face([-1.66,0,8.6]);
   const rim=t=>a.ev(t=>{
     const n=game.sim.level.nodes.find(n=>n.kind===schema.Kind.control),p=game.sim.target(n.id);
-    return game.immersive.space.inverse([p[0]+.5*Math.cos(t),p[1]+.5*Math.sin(t),p[2]+.28]);
+    return game.immersive.space.inverse([p[0]+.55*Math.cos(t),p[1]+.55*Math.sin(t),p[2]+.87]);
   },t);
   await a.palm('right',await rim(.9));await a.close();
   assert.equal((await a.holds())[1],'knob');

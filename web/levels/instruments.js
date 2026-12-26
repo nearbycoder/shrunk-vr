@@ -198,9 +198,14 @@ function hoist(k,id,count,correct){
   print(k,[11,13,12][id],-.839,.823,.579+Number(power)*.424);
 }
 const instruments=[spigot,plumbing,release,railway,circuit,hoist];
+// Reach the working face of each instrument, including the projecting
+// wheel rims and plungers. The wall and sprinkler have solid housings.
+const faceDepth=[.925,.96,.703,.92,.703,1.21];
 
 export function control(k,p,id,count,correct,name,type='dial'){
-  const n=k.node(K.control,id,p,{name,amount:count,param:correct,half:[.737,.717,.703],handle:type});
+  const depth=faceDepth[k.puzzle]??.703;
+  const n=k.node(K.control,id,p,{name,amount:count,param:correct,half:[.737,.717,depth],handle:type,
+    flags:[1,2,3,5].includes(k.puzzle)?1:0});
   k.bind(n,()=>{
     const draw=instruments[k.puzzle]||spigot;
     draw(k,id,count,correct);

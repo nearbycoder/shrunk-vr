@@ -242,10 +242,7 @@ fn Game.use_node(mut g: Game, index: u32, back: bool = false) {
         }
         KIND_RIDE => {
             if !g.p.solved() && !(n.sub == 0 && g.p.geared(GEAR_RAFT)) && !g.p.infinite() { g.tell(MSG_LEVER,g.puzzle); return }
-            let pier = n.home.add(v(0.0,-n.home.y,if n.home.z < n.goal.z { -2.13 } else { 2.13 }))
-            g.go(if n.state == 0.0 { n.goal } else { pier },std.f32.max(0.5,n.amount),KIND_RIDE,g.gentle)
-            g.vehicle = index
-            g.tell(MSG_RIDING,20+g.p.zone)
+            g.board(index,n)
         }
         KIND_UPDRAFT => {
             g.go(n.goal,1.47,KIND_UPDRAFT,g.gentle)

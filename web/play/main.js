@@ -11,6 +11,7 @@ import { HUD } from './hud.js';
 import { Controls } from './controls.js';
 import { Soundscape } from './sound.js';
 import { Pack } from './pack.js';
+import { screenLanding } from './space.js';
 
 const $=id=>document.getElementById(id);
 const introTime=3.8;
@@ -88,6 +89,11 @@ class Adventure {
     const persist=()=>this.save(true);
     window.addEventListener('pagehide',persist);
     window.addEventListener('resize',()=>{this.dirty=true;this.resize()});
+    prefersStill.addEventListener('change',()=>{
+      if(this.immersive)return;
+      if(prefersStill.matches)this.skip();
+      this.settings(false);
+    });
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&!this.immersive){
         this.input.clear();this.audio.volume(true);
@@ -263,9 +269,7 @@ async travel(zone){
     this.cancel();this.act(Act.shift,id);
   }
   teleport(){
-    const b=this.b,s=this.sim,c=s.controls,f=b[O.factor];
-    const d=clamp(s.pitch<-.05?1.6*f/Math.tan(-s.pitch):7.3*Math.sqrt(f),.31,7.3*Math.sqrt(f));
-    c.set([b[O.x]-d*Math.sin(s.yaw),b[O.y],b[O.z]-d*Math.cos(s.yaw)],C.targetX);
+    this.sim.controls.set(screenLanding(this.sim),C.targetX);
     this.act(Act.teleport);
   }
   do(cmd){

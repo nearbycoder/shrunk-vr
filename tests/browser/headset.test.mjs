@@ -28,6 +28,14 @@ async function start(t,device,mode,sessionType='vr',zone=0,ar='alpha-blend'){
   });
   assert.equal(result.mode,sessionType==='vr'?1:2);
   assert.equal(result.eyes,2);
+  const widths=await p.evaluate(()=>new Promise(resolve=>{
+    const {session,space}=game.immersive.xr;
+    session.requestAnimationFrame((_,frame)=>{
+      const layer=session.renderState.baseLayer;
+      resolve(frame.getViewerPose(space).views.map(v=>layer.getViewport(v).width));
+    });
+  }));
+  assert.ok(widths.every(w=>w>0),'Both eyes have a visible viewport');
   assert.ok(result.triangles>1000);
   assert.ok(result.hidden,'Flat HUD should be hidden in immersive mode');
   assert.deepEqual(issues,[]);

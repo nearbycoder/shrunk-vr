@@ -188,7 +188,9 @@ export function create(room,seed,mode){
   railway(k,2.77,true);signals(k);
   for(let j=0;j<265;j++)k.part(S.gem,M.glow,0xffddad,[k.rng(-23,23),k.rng(8.541,23.267),k.rng(-24.738,24)],k.rng(.036,.132),identity,A.sparkle,k.rng(.233,.899),k.rng(0,tau));
   animal(k,B.mouse,[7.536,0,-4.172],[6.916,0,11.487],1.451);
-  animal(k,B.moth,[2.745,5.888,4.228],[-3.918,3.916,8.712],1.181);
+  // At noon the moth roosts low enough for its wings to enter the cab.
+  // Keep its perch on the station side of the rails.
+  animal(k,B.moth,[-1.48,5.888,4.228],[-3.918,3.916,8.712],1.181);
   animal(k,B.ant,[-3.541,4.824,-10.898],[4.583,4.814,-16.414],1.117);
   supplies(k,[['seed',2.487,15.976,0,4],['button',-3.241,14.576],['chip',-6.363,6.071],['cap',8.013,15.241],['cloth',-6.193,-11.167,4.8],['clip',5.871,-12.549,4.8]]);
   common(k);return k;

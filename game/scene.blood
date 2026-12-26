@@ -459,6 +459,9 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
                 if a.motion == MOTION_FOAM { visible = visible && n.stride > 0.24 }
             }
             if n.kind == KIND_CONTROL {
+                // Cut away the enclosing panel for both eyes together while
+                // walking through. Keep the mechanism and the route usable.
+                if !g.tabletop && n.inside_panel(eye) { visible = false }
                 state = n.stride
                 if a.motion == MOTION_PLUNGER { phase = n.time }
                 if a.motion == MOTION_DRIP { height = n.goal.y }

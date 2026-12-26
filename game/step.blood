@@ -1,15 +1,18 @@
 namespace shrunk
 
-fn Game.conditions(mut g: Game, dt: f32) {
-    let p = g.p.pos
-    let flooded = false
-    let bank = 1.0f32
+// Zero on dry ground, otherwise the direction of the nearer shore.
+fn Game.current(g: Game, p: math.Vec3) -> f32 {
     for n in g.nodes {
-        if n.kind == KIND_WATER && n.visible && inside(p,n.pos,n.half,0.0) && p.y < n.pos.y+n.half.y+0.05 && g.riding == NONE {
-            flooded = true
-            bank = if p.z < n.pos.z { -1.0 } else { 1.0 }
+        if n.kind == KIND_WATER && n.visible && inside(p,n.pos,n.half,0.0) && p.y < n.pos.y+n.half.y+0.05 {
+            return if p.z < n.pos.z { -1.0 } else { 1.0 }
         }
     }
+    0.0
+}
+
+fn Game.conditions(mut g: Game, dt: f32) {
+    let bank = g.current(g.p.pos)
+    let flooded = bank != 0.0 && g.riding == NONE
     if flooded && g.duration == 0.0 && !g.p.geared(GEAR_RAFT) && g.p.size < SIZE_INSECT {
         if g.wet == 0.0 && g.slip_wait == 0.0 {
             g.tell(MSG_SLIP)
@@ -83,6 +86,10 @@ fn Game.step(mut g: Game, c: [f32]) {
     g.tabletop = c[CONTROL_XR] >= 2.0
     g.embodied = c[CONTROL_XR] == 1.0
     g.desk = c[CONTROL_XR] == 3.0
+    g.comfort = c[CONTROL_COMFORT] > 0.0
+    // Pick the curve before hands can start a ledge transfer, and keep it
+    // until landing even if the player leaves VR partway through a ride.
+    if g.duration == 0.0 { g.gentle = g.embodied && g.comfort && c[CONTROL_COMFORT] < 1.5 }
     g.hands(dt,c)
     if dt > 0.0 && c[CONTROL_XR] == 1.0 { g.room_step(c[CONTROL_POS_X],c[CONTROL_POS_Z]) }
     if dt > 0.0 && g.peer_on {
@@ -93,9 +100,6 @@ fn Game.step(mut g: Game, c: [f32]) {
     }
     g.safe = c[CONTROL_SAFE] > 0.0 || (g.desk && g.p.mode != MODE_SURVIVAL && g.p.mode != MODE_DAILY && g.p.mode != MODE_ESCAPE)
     g.arachno = c[CONTROL_ARACHNO] > 0.0
-    g.comfort = c[CONTROL_COMFORT] > 0.0
-    // Comfort 1 in a headset keeps rides in view at a steady pace, 2 skips them.
-    g.gentle = g.embodied && c[CONTROL_COMFORT] < 1.5
     if g.embodied && (g.tether > 0.0 || g.route == KIND_ANCHOR) { g.hand = xyz(c,CONTROL_HAND_X).sub(g.p.pos) }
     g.quality = clip(c[CONTROL_QUALITY],0.4,1.5)
     g.p.yaw = c[CONTROL_YAW]

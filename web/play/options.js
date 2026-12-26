@@ -18,7 +18,7 @@ const options=[
     ['height','Your height','Eye level in the garden, seated or standing. Re-centre in the headset after you change seats.',{min:.9,max:2.3,step:.05,unit:' m'}],
     ['arms','Arm reach','Lets your hands stretch further than your arms do.',{min:1,max:2,step:.1,unit:'×'}],
     ['reach','Grab distance','How far away you can point at something and pull it in.',{min:1,max:3,step:.1,unit:'×'}],
-    ['travel','Rides and grapple','Gentle glides at a steady pace. Free swings on the string. Blink skips the motion.',['gentle','free','blink']],
+    ['travel','Rides and grapple','Gentle glides at a steady pace. Free swings on the string. Blink skips rides, grapple swings and the last pull onto a ledge.',['gentle','free','blink']],
     ['vignette','Motion vignette','Darken the edges during smooth movement and falls.'],
     ['dwell','Look to select','When no hand is tracked, hold your head still on a target until the ring fills. Look away between actions.'],
     ['primary','Primary hand','Point and use with this hand.',['right','left']]
@@ -69,18 +69,18 @@ const tips=[
     ['Move','W A S D or arrows. Hold Shift to run.'],
     ['Look','Drag or use the left and right arrows. K and O look down and up. The backtick key locks the mouse. Press Esc to release.'],
     ['Interact','Aim and press E, or click an object. Z or a right-click reverses a dial or throws a marble. R recalls a lost marble.'],
-    ['Traverse','Space jumps. Hold at a wall with climbing claws or in the air with a glider. G shoots the grapple. T teleports a short distance.'],
+    ['Traverse','Space jumps. Hold at a wall with climbing claws or in the air with a glider. G shoots the grapple. T blinks ahead. Look down to take a shorter step.'],
     ['Pack','Tab opens the field pack. C crafts, B builds and M shows the map. Press E to place a structure, R to turn and Esc to cancel. Y uses a nearby structure.'],
     ['Tools','Q opens the scale dial. Keys 1 to 5 select a size. L operates the lamp. V uses the rover. P takes a photo. X eats a seed. U hides or shows the HUD.']
   ]],
   ['Touch & gamepad','gamepad',[
     ['Walk & look','Drag the left side to walk. Drag the right side to look around. A longer drag on the movement pad runs.'],
-    ['Tap','Tap a supply to collect it. The hand uses what you’re facing. Hold the jump arrow to climb or glide.'],
+    ['Tap','Tap a supply to collect it. The hand uses what you’re facing. Hold the jump arrow to climb or glide. Tap Blink to move ahead, or look down first for a shorter step.'],
     ['Controller','Left stick walks and right stick looks. A jumps, X uses, B reverses or throws, Y opens the pack and Menu pauses.']
   ]],
   ['WebXR','headset',[
     ['Start','Choose Enter VR in a compatible browser. Remain seated or stand in a clear area. Re-centre from the headset menu.'],
-    ['Move','Push the left stick and release to teleport. The right stick turns. Change movement and angle in Comfort.'],
+    ['Move','Walk with the left stick. Flick the right stick sideways to turn, or push it forward and release to blink. Aim for the mint rings. A red cross means the path is blocked.'],
     ['Hands','Aim with the primary hand and pinch to use. Pinch the other hand to open the slate. You can teleport without a controller.'],
     ['Look to select','Without a controller, look at Enable aim on the strip until the ring fills. Look at Pack for tools or Blink to point out a landing. Look away to repeat.'],
     ['Build','Pick a structure in the slate, point at the ground, then confirm. A second grip turns the model.'],

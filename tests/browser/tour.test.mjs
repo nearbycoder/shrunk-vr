@@ -68,12 +68,12 @@ test('Tutorial • every move from the arrival to a repaired sprinkler, by hand'
   await a.palm('right',await a.bench([0,.13,.024]));await a.close();await a.wait(200);await a.release();await a.rest();
   await a.lesson('river');await a.look(-.2);
   assert.ok(await a.ev(()=>!!(game.b[schema.Out.gear]&1<<schema.Gear.hook)));
-  await a.walk(-1.46,9.62,.35);
+  await a.walk(-1.46,9.95,.15);
   await a.lesson('valve');await a.wait(300);
   // Both the wheel and the water are real: a third of a turn, held at the rim.
   const rim=t=>a.ev(t=>{
     const n=game.sim.level.nodes.find(n=>n.kind===schema.Kind.control),p=game.sim.target(n.id);
-    return game.immersive.space.inverse([p[0]+.5*Math.cos(t)*Math.cos(n.angle),p[1]+.5*Math.sin(t),p[2]+.28]);
+    return game.immersive.space.inverse([p[0]+.55*Math.cos(t)*Math.cos(n.angle),p[1]+.55*Math.sin(t),p[2]+.87]);
   },t);
   await a.palm('right',await rim(.9));await a.close('right','squeeze');
   assert.equal((await a.holds())[1],'knob');
