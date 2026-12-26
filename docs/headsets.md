@@ -34,6 +34,8 @@ The **Comfort** page has your height, arm reach (how far your hands stretch past
 
 Tracking and anchors depend on the browser and on permission. Surfaces are placements for the simulation. Furniture geometry does not become a custom collision mesh. Session anchors are released on exit. The [Android XR browser guide](https://developer.android.com/develop/xr/web) describes the runtime APIs.
 
+In **Comfort → Audio**, set the overall volume or switch **Pip’s voice**, **Score** and **Sound effects** on and off separately. **Captions & radio** shows Pip’s words even when muted. The opening garden tune, *The Leaf Post*, plays after your first interaction and ends on its own. Listen for the ratchet as you turn the sprinkler and a different click when the ferry has power.
+
 ## A low-motion route to the Sun lens
 
 In **Comfort**, set **Movement** to **Blink only** and **Rides and grapple** to **Blink**. Aim for the mint rings. A red cross means you need another landing spot. **Gentle** keeps the ride in view and eases you on and off the vehicle.

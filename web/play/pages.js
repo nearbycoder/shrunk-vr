@@ -249,6 +249,6 @@ export function result(m){
 export function credits(){
   return '<div class="solo">'+cap('Made with Blood XR')+'<h2>Shrunk</h2><p>An adventure in one suburban home. Every world is constructed from a small kit of shapes, hand-placed details, field illustrations and recorded sounds.</p>'+
     card('Engine','The Blood language and Blood XR by nearbycoder and contributors.','gear')+
-    card('Art & sound','Procedural 3D artwork and original vector design. Key illustrations and the surface atlas use OpenAI image generation. The original score, ambience and effects use Sound.','spark')+
+    card('Art & sound','Procedural 3D artwork and original vector design. Key illustrations and the surface atlas use OpenAI image generation. Pip’s voice, the original score including “The Leaf Post”, ambience and effects use Sound.','spark')+
     '<a class="text-button" target="_blank" rel="noopener" href="'+repo+'">'+icon('github')+' Source, licences and contributors '+icon('external',16)+'</a></div>';
 }

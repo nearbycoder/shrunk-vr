@@ -87,7 +87,8 @@ export class HUD {
     this.resample=0;
   }
   toggle(){this.hidden=!this.hidden;this.layer.hidden=this.hidden}
-  muted(){this.radioTime=0}
+  get guide(){return this.g.prefs.captions?this.g.audio.caption:''}
+  muted(){this.radioTime=0;this.g.audio.dismiss()}
   actionsFor(){
     const g=this.g,b=g.sim.state,touch=g.input.touch;
     const key=[b[O.gear],b[O.lamp],b[O.riding],b[O.length]>0,touch,b[O.targetBuild],b[O.held]>=0,g.placing].join('/');
@@ -180,7 +181,8 @@ export class HUD {
   }
   update(dt){
     const g=this.g,{sim,prefs}=g,b=sim.state;
-    this.messageTime-=dt;this.helpTime-=dt;this.radioTime-=dt;this.resample-=dt;
+    this.messageTime-=dt;this.helpTime-=dt;this.resample-=dt;
+    if(!this.guide)this.radioTime-=dt;
     // A corrected aim can land long before the last warning times out.
     if(this.messageTime>0&&b[O.moving]&&[Msg.slip,Msg.blocked,Msg.unlandable].includes(b[O.notice])&&this.toast===notice(sim))this.messageTime=0;
     if(g.immersive)return;
@@ -188,8 +190,10 @@ export class HUD {
     $('blink').style.opacity=clamp(b[O.blink]*5,0,1);
     if(this.layer.hidden)return;
     show($('toast'),this.messageTime>0);
-    show($('transmission'),prefs.captions&&this.radioTime>0&&(!g.input.touch||b[O.near]<0));
-    show($('tips'),this.helpTime>0&&prefs.labels&&b[O.distance]<14&&innerHeight>475);
+    show($('spoken'),this.guide);
+    if(this.guide)put($('spoken').lastElementChild,this.guide);
+    show($('transmission'),!this.guide&&prefs.captions&&this.radioTime>0&&(!g.input.touch||b[O.near]<0));
+    show($('tips'),!this.guide&&this.helpTime>0&&prefs.labels&&b[O.distance]<14&&innerHeight>475);
     this.compass();
     if(this.resample<=0){this.resample=.075;this.info()}
     if(prefs.showFPS){
