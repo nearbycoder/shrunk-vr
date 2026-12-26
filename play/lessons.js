@@ -247,7 +247,7 @@ export class Lessons {
       if(this.tip.time<=0||this.tip.gone?.())this.tip=null;
       return;
     }
-    if(this.quiet>0||g.hud.radioTime>0||xr.bench.on||!g.prefs.labels)return;
+    if(this.quiet>0||g.hud.guide||g.hud.radioTime>0||xr.bench.on||!g.prefs.labels)return;
     for(const [id,when,text] of tips){
       if(this.known[id]||!when(this))continue;
       learn(id);this.known[id]=true;this.quiet=16;
@@ -262,6 +262,7 @@ export class Lessons {
       const s=this.now,hands=Number(xr.tracked);
       return {text:this.speak(s.text[hands]),step:[this.step+1,steps.length-1],pad:s.pad[hands],skip:s.id!=='free',fit:s.fit?[g.prefs.height.toFixed(2)+' m',g.prefs.arms.toFixed(1)+'×']:null};
     }
+    if(g.hud.guide)return {text:g.hud.guide,sender:'Pip'};
     if(g.hud.radioTime>0&&g.prefs.captions)return {text:g.hud.radio,sender:g.hud.caller};
     return this.tip?{text:this.tip.text}:null;
   }

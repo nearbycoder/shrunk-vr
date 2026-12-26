@@ -9,7 +9,7 @@ const options=[
     ['assistance','No damage','Turn off hunger and damage. Timed, survival and daily rules still apply.'],
     ['guidance','Objective marker','Follow the brass signal to the next objective.'],
     ['labels','Action prompts','Show nearby interactions and shortcuts.'],
-    ['captions','Radio messages','Show Pip’s tips and story updates.']
+    ['captions','Captions & radio','Read Pip’s lines and story updates, even with the sound off.']
   ]],
   ['XR comfort','headset',[
     ['locomotion','Movement','Walk with the left stick, or blink from place to place. Pushing the right stick forward always blinks.',['teleport','smooth']],
@@ -33,8 +33,10 @@ const options=[
     ['showFPS','Performance counter','Show frame rate, draw calls and triangles.']
   ]],
   ['Audio','sound',[
-    ['sound','Sound','Enable spatial effects and ambient sounds.'],
+    ['sound','Sound','Mute or enable all game audio.'],
+    ['voice','Pip’s voice','Hear short messages and clockwork chirps from Pip.'],
     ['music','Score','Play occasional instrumental music.'],
+    ['effects','Sound effects','Hear the garden, creatures and tools around you.'],
     ['volume','Volume','Adjust all game audio.',{min:0,max:100,step:5,unit:'%'}]
   ]]
 ];

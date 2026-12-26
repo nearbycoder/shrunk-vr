@@ -5,9 +5,8 @@ import { loadSave, playURL, freeStart, preferences, updatePreferences, downloadS
 
 const arts=[0,2,3,5,0,0,4,1,3,2,0];
 const options=(list,n)=>list.map(m=>'<option value="'+m.id+'"'+(m.id===n?' selected':'')+'>'+m.name+'</option>').join('');
-export function launch(dialog,mode=Mode.story,zone=0,onClose=()=>{}){
+export function launch(dialog,mode=Mode.story,zone=0,onClose=()=>{},opts=preferences()){
   if(!chapters[zone])zone=rooms[zone]?.parent??0;
-  const opts=preferences();
   let fresh=false, state;
   dialog.setAttribute('aria-label','Choose an adventure');
   dialog.innerHTML='<div class="dispatch"><div class="mode-picker"><h2>Choose a mode</h2>'+

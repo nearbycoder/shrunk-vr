@@ -18,7 +18,7 @@ const ss=[
   ['Fit',['height','arms','reach','primary','dwell']],
   ['Movement',['locomotion','pace','snap','travel','vignette']],
   ['Game',['spiders','assistance','guidance','labels','captions','quality','showFPS']],
-  ['Audio',['sound','music','volume']]
+  ['Audio',['sound','voice','music','effects','volume']]
 ];
 const cached=new Map();
 export class Ink {
@@ -127,7 +127,7 @@ export class Slate {
     const {g,xr}=this,sim=g.sim,b=sim.state,v=this.view;
     const info=xr.aiming||xr.teleport?xr.landingHint:g.placing>=0?structures[g.placing].name+(b[O.canPlace]?' · Confirm':' · Blocked'):
       xr.placing?'Aim at a surface, then select':g.prefs.labels?context(sim,true)?.text||'':'';
-    const headline=g.busy?'Travelling…':g.hud.messageTime>0?g.hud.toast:
+    const headline=g.busy?'Travelling…':g.hud.guide?'Pip · '+g.hud.guide:g.hud.messageTime>0?g.hud.toast:
       g.hud.radioTime>0&&g.prefs.captions?g.hud.radio:task(sim,g.hud.pinned);
     const stats=[Math.ceil(b[O.hp]),Math.ceil(b[O.food]),sizes[b[O.size]].height,g.prefs.showFPS?Math.round(xr.quality.fps):0].join('/');
     const key=Number(!!xr.offer)+':'+Number(!!xr.looking)+':'+this.page+';'+hover+';'+info+';'+headline+';'+stats+';'+statusText(b,sim.level)+';'+b[O.saved]+';'+g.placing;
@@ -397,6 +397,7 @@ export class Slate {
       if(!meta)g.prefs[param]=!value;
       else if(Array.isArray(meta))g.prefs[param]=meta[(meta.indexOf(value)+dir+meta.length)%meta.length];
       else g.prefs[param]=Number(clamp(value+meta.step*dir,meta.min,meta.max).toFixed(2));
+      if(param==='sound')g.audio.activate();
       g.settings();xr.configure();
       return;
     }

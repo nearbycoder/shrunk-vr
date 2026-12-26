@@ -596,7 +596,11 @@ export class Grasp {
     const {b,xr}=this,o=h.hold,grip=xr.tracked?'Pinch':'Squeeze';
     if(o){
       if(o.type==='item'){
-        if(o.offer)return {id:o.offer.id,title:o.offer.n.kind===K.critter?species[o.offer.n.sub].nickname:o.offer.n.name,text:'Let go to give the '+items[o.item].toLowerCase()};
+        if(o.offer){
+          const title=o.offer.n.kind===K.critter?species[o.offer.n.sub].nickname:o.offer.n.name;
+          const text=xr.bench.trayPoint(h)?'Move clear of the tray to give':'Let go to give the '+items[o.item].toLowerCase();
+          return {id:o.offer.id,title,text};
+        }
         if(o.zone==='pack')return {view:h.side,title:items[o.item],text:'Let go to stow'};
         return null;
       }

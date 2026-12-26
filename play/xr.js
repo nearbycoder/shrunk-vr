@@ -48,7 +48,7 @@ export class Headset {
       wants:A.WANT_HANDS|(this.ar?A.WANT_ANCHORS|A.WANT_PLANES:0),
       renderer:this.renderer,targetHz:90,features:this.ar?['hit-test']:[],
       onVisibility:visible=>{
-        this.last=0;this.lastHead=null;this.g.audio.volume(!visible);
+        this.last=0;this.lastHead=null;this.g.syncAudio();
         if(!visible)this.g.save(true);
       },onEnd:()=>this.dispose()
     });
@@ -80,7 +80,6 @@ export class Headset {
   configure(){
     const level={low:A.QUALITY_SMOOTH,balanced:A.QUALITY_BALANCED,high:A.QUALITY_SHARP}[this.g.prefs.quality]||0;
     this.quality.use(level,90);
-    this.g.audio.volume(false);
     this.primary=this.g.prefs.primary==='left'?0:1;
   }
   dispose(){
@@ -93,7 +92,6 @@ export class Headset {
     this.input?.clear(this.sim.x.input);
     this.sim.controls[C.xr]=0;
     this.g.cancel();this.g.backToScreen();
-    this.g.audio.volume(false);
   }
   arrive(){
     this.slate?.close();this.teleport=false;this.aiming=false;this.origin=null;
@@ -574,10 +572,12 @@ export class Headset {
   toast(o,dt){
     const {hud}=this.g,{head}=this;
     if(this.mark){this.mark.time-=dt;if(this.mark.time<=0)this.mark=null}
-    const on=hud.messageTime>0&&!!hud.toast;
+    // Keep the tour's interactive card available while Pip speaks.
+    const subtitle=this.lessons.active&&hud.guide;
+    const on=subtitle||hud.messageTime>0&&!!hud.toast;
     this.pop=clamp((this.pop||0)+(on?dt/.14:-dt/.2),0,1);
     if(!this.pop)return;
-    if(on)this.said=hud.toast;
+    if(on)this.said=subtitle||hud.toast;
     this.cards.paint(Note.toast,this.said,(v,w,h)=>v.text(this.said,w/2,h/2+2,40,cream,750,undefined,'center',w-60));
     const q=qmul(qy(this.torsoView),qx(-.56)),p=add(head.p,rotate(q,[0,-.02*(1-this.pop),-.86]));
     o.card(Note.toast,p,q,.4,.4*112/860,this.pop);
@@ -682,7 +682,7 @@ export class Headset {
       this.overlay.finish();
       sim.frame(play?dt:0);
       g.stage.sync();
-      g.audio.frame(sim,play?dt:0);
+      g.audio.frame(sim,play?dt:0,this.lessons?.arriving);
       renderer.begin(sim.x);
       renderer.drawXR(sim.x,frame,pose);
       if(g.shot!==undefined){

@@ -92,7 +92,7 @@ export function startup(url=new URL(location.href)){
 }
 
 export const defaults={
-  sound:true,music:true,volume:75,spiders:true,assistance:false,
+  sound:true,music:true,voice:true,effects:true,volume:75,spiders:true,assistance:false,
   guidance:true,labels:true,captions:true,showFPS:false,quality:'auto',
   reach:1.35,sensitivity:1,invert:false,fov:72,
   snap:30,locomotion:'smooth',pace:1,arms:1,height:1.6,travel:'gentle',vignette:true,

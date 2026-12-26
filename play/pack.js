@@ -36,7 +36,7 @@ export class Pack {
     if(!Object.hasOwn(draw,page))return;
     const g=this.g;
     if(!this.panel.open){
-      g.input.unlock();g.paused=true;g.audio.volume(true);
+      g.input.unlock();g.paused=true;
       g.save(true);
     }
     this.previous=this.page;
@@ -62,7 +62,7 @@ export class Pack {
     this.panel.close();
     this.panel.replaceChildren();
     g.paused=false;this.page='';
-    g.audio.volume(false);g.last=0;g.dirty=true;g.hud.resample=0;
+    g.last=0;g.dirty=true;g.hud.resample=0;
     g.input.clear();
     g.canvas.focus({preventScroll:true});
     if(!g.busy)g.save(true);
@@ -159,7 +159,7 @@ export class Pack {
       case 'reset':case 'eat':case 'recall':case 'recycle':
         this.close();g.act(Act[verb]);return;
       case 'defaults':
-        Object.assign(g.prefs,defaults);g.settings();this.draw(true);return;
+        Object.assign(g.prefs,defaults);g.audio.activate();g.settings();this.draw(true);return;
       case 'export':downloadSave(g.sim.save());return;
       case 'import':{
         const input=this.panel.querySelector('#save-file');

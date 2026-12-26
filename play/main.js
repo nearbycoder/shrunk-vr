@@ -55,6 +55,22 @@ class Adventure {
     this.settings(false);
     this.lifeCycle();
   }
+  get paused(){return this._paused}
+  set paused(value){
+    this._paused=value;
+    this.syncAudio();
+    // A direct handoff happens on the trail. On a thank-you card, the
+    // receipt belongs to the return to play, never the paused dialogue.
+    if(!value&&this.receipt!==undefined){
+      if(!this.audio.muted&&this.b[O.notify]===this.receipt&&this.b[O.notice]===Msg.give)this.audio.notice(this.sim);
+      this.receipt=undefined;
+    }
+  }
+  syncAudio(){
+    // A headset can own focus while its browser tab is hidden.
+    const away=this.immersive?this.immersive.xr?.visible===false:document.hidden||this.blurred;
+    this.audio.volume(!!(this.busy||this.paused||this.entering||away));
+  }
   get active(){return !this.paused&&!this.busy&&!this.intro&&(!document.hidden||!!this.immersive)}
   get b(){return this.sim.state}
   async start({mode,zone,seed,save}){
@@ -64,6 +80,7 @@ class Adventure {
       this.partner=new Partner(this);
     }
     await this.warm();
+    this.audio.welcome=!save&&story(this.b)&&!this.b[O.zone];
     this.lastEnd=this.b[O.end]===F.end?0:this.b[O.end];
     this.hud.entry(!!save);
     if(!this.b[O.intro]&&story(this.b)&&!prefersStill.matches){
@@ -84,10 +101,19 @@ class Adventure {
     this.sim.tick(.0001);
     await this.stage.warm();
     this.busy=false;this.dirty=true;this.last=0;
+    this.syncAudio();
   }
   lifeCycle(){
     const persist=()=>this.save(true);
-    window.addEventListener('pagehide',persist);
+    window.addEventListener('pagehide',e=>{
+      persist();
+      if(e.persisted)this.audio.volume(true);
+      else this.audio.dispose();
+    });
+    window.addEventListener('pageshow',()=>this.syncAudio());
+    window.addEventListener('blur',()=>{this.blurred=true;this.syncAudio()});
+    window.addEventListener('focus',()=>{this.blurred=false;this.syncAudio()});
+    window.addEventListener('online',()=>{this.audio.retry.clear();this.syncAudio()});
     window.addEventListener('resize',()=>{this.dirty=true;this.resize()});
     prefersStill.addEventListener('change',()=>{
       if(this.immersive)return;
@@ -96,10 +122,11 @@ class Adventure {
     });
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&!this.immersive){
-        this.input.clear();this.audio.volume(true);
+        this.input.clear();
         if(this.active||(!this.busy&&!this.intro&&!this.paused))this.open('pause');
         persist();
-      }else{this.last=0;this.audio.volume(this.paused);this.dirty=true}
+      }else{this.last=0;this.dirty=true}
+      this.syncAudio();
     });
     navigator.xr?.addEventListener('devicechange',()=>this.findXR());
     this.canvas.addEventListener('webglcontextlost',e=>{
@@ -130,7 +157,7 @@ class Adventure {
   openGate(){if(!$('gate').hidden){$('gate').hidden=true;this.paused=false;this.dirty=true}}
   async enter(type){
     if(this.busy||this.immersive||this.entering)return;
-    this.entering=true;this.openGate();
+    this.entering=true;this.syncAudio();this.openGate();
     this.input.unlock();
     this.audio.activate();
     try{
@@ -143,7 +170,7 @@ class Adventure {
       this.immersive=null;this.dirty=true;
       this.hud.message(e.message||'Could not start the headset session',6);
       console.warn('WebXR',e.message);
-    }finally{this.entering=false}
+    }finally{this.entering=false;this.syncAudio()}
   }
   backToScreen(){
     this.immersive=null;this.last=0;this.dirty=true;this.paused=false;
@@ -163,7 +190,7 @@ class Adventure {
     c[C.reach]=opts.reach;c[C.quality]=this.lod;
     c[C.safe]=Number(opts.assistance&&![Mode.survival,Mode.escape,Mode.daily].includes(this.b[O.mode]));
     c[C.arachno]=Number(!opts.spiders);
-    this.audio.volume(this.paused&&!this.immersive);
+    this.syncAudio();
     this.input.pref();this.hud.prefs();
     this.dirty=true;this.resize();
   }
@@ -216,7 +243,7 @@ class Adventure {
   }
 async travel(zone){
     if(this.busy)return;
-    this.busy=true;this.input.clear();this.cancel();
+    this.busy=true;this.syncAudio();this.input.clear();this.cancel();
     if(this.paused&&!this.immersive)this.menu.close();
     if(!this.immersive)loading(zone,this.b[O.mode]);
     try{
@@ -242,8 +269,8 @@ async travel(zone){
     this.save(true);
     this.menu.close();this.paused=true;
     launch($('launcher'),this.b[O.mode],this.b[O.zone],()=>{
-      this.paused=false;this.open('pause');
-    });
+      this.settings(false);this.open('pause');
+    },this.prefs);
   }
   act(action,arg=-1,other=0){
     if(this.busy||!action)return;
@@ -317,7 +344,9 @@ async travel(zone){
     if(b[O.nextZone]>=0){this.travel(b[O.nextZone]);return}
     if(b[O.notify]!==this.lastNotice){
       this.lastNotice=b[O.notify];
-      this.hud.notice();this.audio.notice(this.sim);
+      this.hud.notice();
+      if(this.paused&&b[O.notice]===Msg.give)this.receipt=b[O.notify];
+      else this.audio.notice(this.sim);
       if(b[O.notice]===Msg.image)this.shot=b[O.arg];
       if(b[O.notice]===Msg.book)this.open('gear');
       if(b[O.notice]===Msg.chat){
@@ -386,7 +415,7 @@ async travel(zone){
       this.hud.update(this.paused?0:dt);
       this.dirty=false;
     }catch(e){
-      this.busy=true;failure(e);
+      this.busy=true;this.syncAudio();failure(e);
     }
   }
 }

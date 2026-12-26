@@ -152,12 +152,17 @@ export class Bench {
     this.g.audio.play('click',.35);
     this.xr.lessons?.event('blueprint',entry);
   }
+  // Both the offer prompt and the drop must agree on the edges of the tray.
+  trayPoint(h){
+    if(!this.on||!this.pose)return null;
+    const p=this.local(h.at);
+    return Math.abs(p[0])<=.42&&Math.abs(p[2])<=.28&&p[1]>=-.14&&p[1]<=.3?p:null;
+  }
   // A supply let go above the tray: on the pad it is an ingredient, in a cup
   // or on the felt it simply goes back into the pack.
   accept(h,o){
-    if(!this.on||!this.pose)return false;
-    const p=this.local(h.at);
-    if(Math.abs(p[0])>.42||Math.abs(p[2])>.28||p[1]<-.14||p[1]>.3)return false;
+    const p=this.trayPoint(h);
+    if(!p)return false;
     const {grasp,g}=this;
     if(!grasp.bank(h)){g.hud.message('Your pack is full of that.');return true}
     if(length(sub([p[0],0,p[2]],[pad[0],0,pad[2]]))>.135){

@@ -38,6 +38,7 @@ export class Controls {
     });
     const activate=()=>g.audio.activate();
     document.addEventListener('pointerdown',activate,{passive:true,capture:true});
+    document.addEventListener('pointerup',activate,{passive:true,capture:true});
     document.addEventListener('keydown',activate,{passive:true,capture:true});
     for(const target of [canvas,this.pad,$('jump')]){
       target.oncontextmenu=e=>e.preventDefault();
