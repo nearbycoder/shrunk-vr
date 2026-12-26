@@ -159,3 +159,21 @@ export function landing(sim,ray,table=false){
   q[1]=floorAt(sim,q[0],q[2],table?14:ground+s);
   return q;
 }
+
+// Without an aiming arc, stop short of a hazard or wall. If even a short
+// step is impossible, send the original aim so the game explains why.
+export function screenLanding(sim){
+  const b=sim.state,s=b[O.factor],reach=7.3*Math.sqrt(s);
+  const distance=clamp(sim.pitch<-.05?1.6*s/Math.tan(-sim.pitch):reach,.31,reach);
+  const ahead=d=>{
+    const x=b[O.x]-d*Math.sin(sim.yaw),z=b[O.z]-d*Math.cos(sim.yaw);
+    return [x,floorAt(sim,x,z,b[O.y]+s),z];
+  };
+  const target=ahead(distance),step=.5*Math.sqrt(s);
+  if(!sim.blinkError(target))return target;
+  for(let d=distance-step;d>=step;d-=step){
+    const next=ahead(d);
+    if(!sim.blinkError(next))return next;
+  }
+  return target;
+}

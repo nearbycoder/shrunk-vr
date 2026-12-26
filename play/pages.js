@@ -1,6 +1,6 @@
 import { Out as O, Mode, ModeFlag as F, Build, Act, Gear, Item, Kind as K, Layout as L, Species } from '../schema.js';
 import { chapters, rooms, sizes, modes, gear, structures, species, items, count, has, endings, repo } from '../content.js';
-import { toolAction, recipe, atBuild, infinite, story, task, signal, timeText, isVisible, isMount, unlockText } from '../ui/guide.js';
+import { toolAction, recipe, atBuild, infinite, story, task, signal, timeText, isVisible, isMount, unlockText, shortcut, searched } from '../ui/guide.js';
 import { icon } from '../ui/icons.js';
 import { favour, portrait, neighbours, FAVOUR } from '../ui/neighbours.js';
 import { thumb } from '../ui/thumb.js';
@@ -105,8 +105,9 @@ function chart(m){
     else if(n.kind===K.passage&&Math.hypot(x-b[O.x],z-b[O.z])<14)sym='link';
     else if(n.kind===K.control&&n.sub===0)sym='puzzle';
     else if(n.kind===K.ride)sym='jump';
+    else if(n.kind===K.cache&&b[O.mode]===Mode.expedition)sym=searched(b,n)?'check':'box';
     if(!sym)continue;
-    const title=n.kind===K.critter?species[n.sub].nickname:n.name;
+    const title=n.kind===K.critter?species[n.sub].nickname:n.kind===K.cache?searched(b,n)?'refilled tin':'new cache':n.name;
     plots.push('<button title="Track '+title+'" aria-label="Track '+title+'" data-cmd="pin/'+n.id+'" class="map-pin '+(b[O.target]===n.id?'chosen':'')+'" style="'+xy(x,z)+'">'+icon(sym,16)+'</button>');
   }
   for(let i=0;i<b[O.built];i++){
@@ -121,7 +122,7 @@ export function map(m){
   const list=rooms.filter(r=>!r.side||has(b[O.visited],r.id)).map(r=>{
     const here=r.id===b[O.zone],open=has(b[O.visited],r.id),core=has(b[r.side?O.secrets:O.cores],r.id);
     return '<button data-cmd="visit/'+r.id+'" class="waypoint" '+(open?'':'disabled')+' aria-current="'+here+'">'+
-      '<img src="../art/'+r.art+'.webp" alt=""><span><b>'+r.name+'</b><small>'+(here?'You are here':open?r.place:'Not visited')+'</small></span>'+
+      '<img src="../art/'+r.art+'.webp" alt=""><span><b>'+r.name+'</b><small>'+(r.side&&core?r.reward:here?'You are here':open?r.place:'Not visited')+'</small></span>'+
       icon(!open?'lock':here?'compass':core?'spark':'arrow',19)+'</button>';
   }).join('');
   return '<div class="waypoints">'+list+'</div><div class="pack-detail map-details">'+chart(m)+
@@ -173,7 +174,7 @@ export function journal(m){
   const status='<div class="totals">'+[
     [O.cores,'Parts'],[O.secrets,'Notes'],[O.errands,'Favours'],[O.photos,'Photos']
   ].map(([idx,label])=>'<div><b>'+count(b[idx])+'</b><span>'+label+'</span></div>').join('')+'</div>';
-  const picker=visits.map(x=>row('select/'+x.id,x.place,has(b[O.cores],x.id)?'spark':'book',x.id===r.id)).join('');
+  const picker=visits.map(x=>row('select/'+x.id,x.place,has(b[x.side?O.secrets:O.cores],x.id)?'spark':'book',x.id===r.id)).join('');
   const collection=chapters.map(x=>{
     const owned=has(b[O.cores],x.id),seen=has(b[O.visited],x.id);
     const title=owned?x.core:seen?x.core+' · Missing':'Unknown part';
@@ -181,10 +182,12 @@ export function journal(m){
       (owned?thumb('core',x.id):'<span>0'+(x.id+1)+'</span>')+'</button>';
   }).join('');
   const f=neighbours[r.id]||r.neighbour,done=has(b[O.errands],r.id);
+  const post=shortcut(b,r);
+  const recall=current&&sim.level.nodes.some(n=>n.kind===K.loose);
+  const complete=has(b[r.side?O.secrets:O.cores],r.id);
   const info=[
     entry(7,'Sol’s test log',r.intro),
-    entry(r.id===5||r.id===11?5:6,r.id===5||r.id===11?'Nix':'Pip',r.radio),
-    r.side&&has(b[O.secrets],r.id)?card(r.reward,r.benefit,'star'):'',
+    complete?'':entry(r.id===5||r.id===11?5:6,r.id===5||r.id===11?'Nix':'Pip',has(b[O.cleared],r.id)?r.solved:r.radio),
     has(b[O.cores],r.id)?'<div class="entry-person excerpt">'+thumb('core',r.id)+'<div><b>'+r.core+'</b><p>'+r.story+'</p></div></div>':'',
     has(b[O.secrets],r.id)?card(r.note,r.secret,'book'):'',
     f?entry(r.id,r.friend+' · '+f.trade,done?f.keepsake+' · '+f.perk:r.favor,
@@ -194,8 +197,10 @@ export function journal(m){
     '<div class="sockets">'+collection+'</div><div class="choices">'+picker+'</div></div>'+
     '<div class="pack-detail journal-entry"><div class="entry-cover" style="background-image:url(../art/'+r.art+'.webp)"><h3>'+r.place+'</h3></div>'+
     (current?'<div class="highlight">'+icon('compass',18)+task(sim,g.hud.pinned)+'</div>':'')+
+    (post?card(post.reward,post.benefit,'star')+foot(button('shortcut/'+post.parent,'Postal hatch · '+chapters[post.parent].place,'map','primary')):'')+
+    (r.side&&complete&&!post?card(r.reward,r.benefit,'star'):'')+
     '<details class="hint"><summary>'+icon('puzzle',17)+'Show puzzle hint</summary><p>'+r.hint+'</p></details>'+info+
-    foot((current?button('pin/-1','Track objective','target','primary'):button('visit/'+r.id,'Travel here','map','primary'))+button('recall','Reset marble','rotate'))+'</div>';
+    foot((current?button('pin/-1','Track objective','target','primary'):button('visit/'+r.id,'Travel here','map','primary'))+(recall?button('recall',r.id===6?'Reset loose seeds':'Reset marble','rotate'):''))+'</div>';
 }
 export function xrButtons(g){
   return (g.xrSupport.vr?button('vr','Enter VR','headset'):'')+(g.xrSupport.ar?button('ar','Tabletop AR','box'):'');

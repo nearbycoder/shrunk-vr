@@ -1,8 +1,8 @@
 import * as A from '../bxr/abi.js';
 import { FAVOUR, favour } from '../ui/neighbours.js';
-import { Mode, Act, Gear, Item, Out as O, Layout as L, Species, ModeFlag as F } from '../schema.js';
+import { Mode, Act, Gear, Item, Out as O, Layout as L, Species, ModeFlag as F, Kind as K } from '../schema.js';
 import { gear, structures, sizes, rooms, items, modes, species, endings, has, count } from '../content.js';
-import { task, context, statusText, recipe, toolAction, notice, signal, unlockText, infinite } from '../ui/guide.js';
+import { task, context, statusText, recipe, toolAction, notice, signal, unlockText, infinite, shortcut } from '../ui/guide.js';
 import { paths } from '../ui/icons.js';
 import { optionList, settingLabel } from './options.js';
 import { clamp } from '../engine/view.js';
@@ -125,8 +125,8 @@ export class Slate {
   back(){this.page&&this.page!=='home'?this.open('home'):this.big?this.close():this.open()}
   paint(hover=''){
     const {g,xr}=this,sim=g.sim,b=sim.state,v=this.view;
-    const info=xr.aiming?'Release to teleport':g.placing>=0?structures[g.placing].name+(b[O.canPlace]?' · Confirm':' · Blocked'):
-      xr.placing?'Aim at a surface, then select':xr.teleport?'Select a landing spot':g.prefs.labels?context(sim,true)?.text||'':'';
+    const info=xr.aiming||xr.teleport?xr.landingHint:g.placing>=0?structures[g.placing].name+(b[O.canPlace]?' · Confirm':' · Blocked'):
+      xr.placing?'Aim at a surface, then select':g.prefs.labels?context(sim,true)?.text||'':'';
     const headline=g.busy?'Travelling…':g.hud.messageTime>0?g.hud.toast:
       g.hud.radioTime>0&&g.prefs.captions?g.hud.radio:task(sim,g.hud.pinned);
     const stats=[Math.ceil(b[O.hp]),Math.ceil(b[O.food]),sizes[b[O.size]].height,g.prefs.showFPS?Math.round(xr.quality.fps):0].join('/');
@@ -176,10 +176,12 @@ export class Slate {
   }
   content(v){
     const {xr,g,page}=this,{sim}=g,b=g.b,r=sim.room,id=this.selection[page];
+    const recall=sim.level.nodes.some(n=>n.kind===K.loose);
+    const action=recall?['recall','rotate',r.id===6?'Reset seeds':'Recall marble']:['track','compass','Track objective'];
     if(page==='home'&&xr.direct){
       v.text(task(sim,g.hud.pinned),42,176,31,cream,700,font,'left',1200);
       [['map','map','Map'],['journal','book','Journal'],['wildlife','bug','Wildlife'],['settings','gear','Comfort'],['help','info','How to play'],['lessons','leaf','Replay the tour'],
-        ['camp','radio','Back to camp'],['recenter','target','Re-centre'],['recall','rotate','Recall marble']].forEach(([name,glyph,label],i)=>
+        ['camp','radio','Back to camp'],['recenter','target','Re-centre'],action].forEach(([name,glyph,label],i)=>
         v.choice(name,42+i%3*414,226+Math.floor(i/3)*158,395,140,label,glyph,false,34));
       v.choice('close',42,712,809,112,'Keep playing','arrow',true,36);
       v.choice('exit',870,712,395,112,'Leave VR','arrowBack',false,34);
@@ -190,7 +192,7 @@ export class Slate {
       nav.forEach(([name,glyph],i)=>v.choice(name,42+i%3*414,222+Math.floor(i/3)*115,395,99,groupNames[name],glyph,false,32));
       v.choice('camp',42,590,283,84,'Camp','radio');
       v.choice('recenter',342,590,290,84,'Re-centre','target');
-      v.choice('recall',649,590,328,84,'Recall marble','rotate');
+      v.choice(action[0],649,590,328,84,action[2],action[1]);
       v.choice('exit',994,590,272,84,'Exit XR','arrowBack');
       if(xr.ar){
         v.choice('moveTable',42,699,325,83,'Move table','hand');
@@ -218,10 +220,12 @@ export class Slate {
     }
     if(page==='map'){
       rooms.forEach((room,i)=>{
-        const seen=has(b[O.visited],i);
-        v.choice(seen?'visit/'+i:'',42+i%2*621,152+Math.floor(i/2)*91,602,77,seen||!room.side?room.name:'Hidden passage',seen?has(b[room.side?O.secrets:O.cores],i)?'spark':'arrow':'lock',i===r.id);
+        const seen=has(b[O.visited],i),post=room.side&&shortcut(b,room);
+        const x=42+i%2*621,y=152+Math.floor(i/2)*91;
+        v.choice(seen?'visit/'+i:'',x,y,post?430:602,77,seen||!room.side?room.name:'Hidden passage',seen?has(b[room.side?O.secrets:O.cores],i)?'spark':'arrow':'lock',i===r.id);
+        if(post)v.choice('shortcut/'+post.parent,x+442,y,160,77,'Hatch','map');
       });
-      v.text('Choose a visited location to return to its entrance.',52,718,26,fog);
+      v.text('Choose a room for its entrance. Hatch takes you to its post tunnel on the main trail.',52,718,26,fog,650,font,'left',1180);
       v.choice('camp',48,765,566,90,'Return to camp','radio');
       v.choice('track',635,765,575,90,'Track objective','compass');return;
     }
@@ -250,13 +254,18 @@ export class Slate {
         const read=has(b[O.secrets],r.id);
         v.text(read?r.reward+' · '+r.benefit:r.puzzle,58,657,29,gold,700,font,'left',1190);
         v.choice('hint',49,747,519,94,this.hint?'Read message':'Puzzle hint','puzzle',true);
-        v.choice('visit/'+r.parent,594,747,565,94,'Return to the main trail','map');return;
+        if(shortcut(b,r))v.choice('shortcut/'+r.parent,594,747,565,94,'Hatch · '+rooms[r.parent].place,'map',true);
+        else v.choice('visit/'+r.parent,594,747,565,94,'Return to the main trail','map');
+        return;
       }
       v.art('portraits',r.id,95,666,86);
       v.text(r.friend+'   /   '+(has(b[O.errands],r.id)?'Favour complete':r.favor),166,666,27,gold,700,font,'left',750);
       v.choice('pin/'+FAVOUR,940,628,290,74,'Track','target');
       v.choice('hint',49,747,519,94,this.hint?'Read message':'Puzzle hint','puzzle',true);
-      v.choice('recall',594,747,565,94,'Recall the marble','rotate');return;
+      const post=shortcut(b,r);
+      if(post)v.choice('shortcut/'+r.id,594,747,565,94,'Hatch · '+post.place,'map');
+      else v.choice(action[0],594,747,565,94,action[2],action[1]);
+      return;
     }
     if(page==='settings'){this.preferences(v);return}
     if(page==='help'){
@@ -411,6 +420,7 @@ export class Slate {
       case 'probe':g.act(Act.probe,id);return;
       case 'end':g.act(Act.end,arg);return;
       case 'visit':g.act(Act.travel,arg);return;
+      case 'shortcut':g.act(Act.travel,arg,1);return;
       case 'pin':g.act(Act.pin,arg);return;
       case 'track':g.act(Act.pin,-1);return;
       case 'camp':g.cancel();g.act(Act.reset);return;

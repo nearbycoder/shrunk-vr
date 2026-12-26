@@ -8,7 +8,7 @@ import { add, mul, qmul, rotate } from '../engine/view.js';
 let next=0;
 const run=n=>{const first=next;next+=n;return first};
 export const Slot={
-  gloves:run(40),ghosts:run(40),held:run(2),camera:run(1),pip:run(3),stand:run(1),trail:run(6),
+  gloves:run(40),ghosts:run(40),held:run(2),camera:run(1),pip:run(1),camp:run(1),stand:run(1),trail:run(6),
   dial:run(2),tray:run(1),lid:run(1),cups:run(1),belt:run(6),pieces:run(6),result:run(1),marks:run(2),bubble:run(1),aid:run(4)
 };
 if(next>L.propSlots)throw Error('Too many prop frames');

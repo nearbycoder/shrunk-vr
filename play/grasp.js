@@ -1,7 +1,7 @@
 import * as A from '../bxr/abi.js';
 import { Act, Build, Control as C, Gear, Item, Kind as K, Layout as L, Msg, Out as O, Size, Species } from '../schema.js';
 import { chapters, gear, has, items, sizes, species } from '../content.js';
-import { infinite, isMount, isVisible, phase } from '../ui/guide.js';
+import { rideRoute, searched, infinite, isMount, isVisible, phase, point as nodeAt } from '../ui/guide.js';
 import { pickup } from '../levels/props.js';
 import { M } from '../levels/kit.js';
 import { equipment } from '../levels/tools.js';
@@ -88,8 +88,8 @@ export class Grasp {
     const b=this.b;
     if(!reachable.has(n.kind)&&!(n.kind===K.updraft&&n.flags&4))return false;
     if(!isVisible(b,n)||n.kind===K.loose&&(phase(b,n)>.5||n.id===b[O.held]))return false;
-    if(n.kind===K.checkpoint&&this.xr.pip?.away)return false;
     if(n.kind===K.critter&&b[O.riding]===n.sub)return false;
+    if(n.kind===K.ride&&b[nodeAt(b,n.id)+6]>0)return false;
     if(n.kind===K.control&&has(b[O.cleared],b[O.zone])&&b[O.zone]!==8&&b[O.zone]!==10)return false;
     return !(n.kind===K.anchor&&!has(b[O.gear],Gear.hook));
   }
@@ -128,10 +128,20 @@ export class Grasp {
   hold(h){
     const {b,sim}=this,s=b[O.factor],at=this.world(h.palm);
     if(at[1]<.12*s)return false;
-    for(const n of sim.level.nodes){
-      if(!solid.has(n.kind)&&n.kind!==K.ladder||!isVisible(b,n))continue;
+    if(this.room!==sim.level){
+      this.room=sim.level;
+      this.ledges=sim.level.nodes.filter(n=>solid.has(n.kind)||n.kind===K.ladder);
+    }
+    for(const n of this.ledges){
+      if(!isVisible(b,n))continue;
       const p=sim.target(n.id);
-      if(length([0,1,2].map(i=>Math.max(0,Math.abs(at[i]-p[i])-n.half[i])))<.17*s)return true;
+      if(length([0,1,2].map(i=>Math.max(0,Math.abs(at[i]-p[i])-n.half[i])))>=.17*s)continue;
+      // Aiming at a working wheel takes priority over climbing its casing.
+      if(h.hover?.n.kind===K.control){
+        const center=sim.target(h.hover.id);
+        if([0,1,2].every(i=>Math.abs(center[i]-p[i])<=n.half[i]))continue;
+      }
+      return true;
     }
     for(let i=0;i<b[O.built];i++){
       const j=L.builds+i*L.buildStride;
@@ -172,6 +182,7 @@ export class Grasp {
         h.hover=xr.aiming&&!h.input.joint?null:this.look(h);
         h.part=xr.bench.over(h)||xr.wrist.over(h);
         if(h.part||xr.pip.hover&&xr.pip.hoverSide===h.side)h.hover=null;
+        h.ledge=!h.part&&!h.hover?.near&&this.allowed('climb')&&this.b[O.riding]<0&&!this.b[O.moving]&&this.hold(h);
         h.curl=h.part||h.hover?.near?poses.open:h.hover?poses.point:poses.rest;
         this.touch(h,dt);
       }
@@ -209,7 +220,7 @@ export class Grasp {
     }
     const hit=h.hover;
     if(hit?.near&&this.take(h,hit))return;
-    if(this.allowed('climb')&&this.hold(h)&&b[O.riding]<0){
+    if(h.ledge){
       this.lead=h.side;
       this.start(h,'climb',{anchor:this.world(h.palm),miss:0});
       this.pulse(h,.45,34);g.audio.play('land',.12);return;
@@ -331,12 +342,17 @@ export class Grasp {
         return;
       }
       case 'climb':{
+        if(b[O.moving]>0){h.hold=null;this.lead=-1;return}
         if(this.lead!==h.side)return;
-        const pull=sub(o.anchor,this.world(h.palm));
+        // Keep the original handhold for collision tests. The resting hand
+        // travelled with the body, so only its next pull should lift us.
+        const palm=this.world(h.palm);
+        if(o.resume){o.rest=palm;o.resume=false}
+        const pull=sub(o.rest||o.anchor,palm);
         c[C.hang]=1;c.set(o.anchor,C.gripX);c.set(pull,C.pullX);
         c[C.posX]=c[C.posZ]=0;
         o.miss=o.t>.12&&!b[O.hang]?o.miss+1:0;
-        if(o.miss>2||b[O.moving]>0){h.hold=null;this.lead=-1;this.pulse(h,.7,70)}
+        if(o.miss>2){h.hold=null;this.lead=-1;this.pulse(h,.7,70)}
         return;
       }
       case 'pack':{
@@ -459,7 +475,7 @@ export class Grasp {
         const other=this.hands[1-h.side];
         if(this.lead!==h.side)return;
         this.lead=-1;
-        if(other.hold?.type==='climb'){this.lead=other.side;other.hold.anchor=this.world(other.palm)}
+        if(other.hold?.type==='climb'){this.lead=other.side;other.hold.resume=true}
         return;
       }
       case 'camera':if(!o.shots&&o.raised)this.snap(h,o);return;
@@ -592,13 +608,16 @@ export class Grasp {
       }
       return null;
     }
+    if(h.ledge)return {at:h.palm,title:'Handhold',text:grip+' and pull down'};
     const hit=h.hover;
     if(!hit)return null;
     const {n,near,id}=hit,z=b[O.zone];
     const row=text=>({id,title:n.name,text});
     switch(n.kind){
       case K.resource:return row(near?grip+' to pick up':grip+' and pull');
-      case K.core:case K.secret:case K.cache:return row(grip+' and pull');
+      case K.cache:return row(grip+' and pull · '+(searched(b,n)?'Refill':'New cache'));
+      case K.checkpoint:return row(grip+(b[O.checkpoint]===n.id+1?' to rest':' to set checkpoint'));
+      case K.core:case K.secret:return row(grip+' and pull');
       case K.loose:return row(grip+' to lift');
       case K.critter:{
         const s=species[n.sub],tame=has(b[O.tamed],n.sub);
@@ -609,7 +628,10 @@ export class Grasp {
         if(z===8||z===10)return row(phase(b,n)>.5?'Done':z===8?'Hold a '+(n.sub===1?'button':'string')+' here':grip+' to light');
         return row(n.amount>2?near?grip+' and turn':grip+' and twist':near?'Push it':grip+' to switch');
       case K.anchor:return row(grip+' to fire the grapple');
-      case K.ride:return row(grip+' to climb aboard');
+      case K.ride:{
+        const route=rideRoute(b,n);
+        return row(route.locked?route.detail:grip+' to board · '+route.detail);
+      }
       case K.ladder:return row(grip+' to climb');
       case K.friend:return row(has(b[O.errands],z)?grip+' to say hello':'Needs '+chapters[z].favor.toLowerCase());
       case K.exit:return row(phase(b,n)>.5?grip+' to go through':'Locked');

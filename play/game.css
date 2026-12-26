@@ -116,6 +116,7 @@ kbd{font:500 13px/1.2 var(--mono);display:inline-grid;place-items:center;min-wid
 .touch-key{border-radius:50%;display:grid;place-items:center;width:58px;height:58px;border:1px solid #fff8}
 #use{width:76px;height:76px;background:#e53e2aea;right:calc(var(--right) + 8px);bottom:calc(var(--base) + 8px)}
 #jump{bottom:calc(var(--base) + 82px);right:calc(var(--right) + 61px)}
+#step{bottom:calc(var(--base) + 90px);right:var(--right);width:50px;height:50px;align-content:center;gap:1px;font-size:10px;font-weight:800}
 #other{right:calc(var(--right) + 93px);bottom:var(--base);width:46px;height:46px}
 @media(max-width:1030px),(max-height:650px){
  :root{--edge:14px}

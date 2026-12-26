@@ -52,6 +52,25 @@ export function toolAction(id,b){
   if(id===Gear.lens)return ['Take photo',Act.photo];
   return null;
 }
+export function shortcut(b,r){
+  const side=r.side?r:rooms[r.id+chapters.length];
+  return side&&has(b[O.secrets],side.id)&&has(b[O.visited],side.id)&&has(b[O.visited],side.parent)?side:null;
+}
+export const searched=(b,n)=>b[L.savedCrops+b[O.zone]*L.cropsPerZone+n.tag%L.cropsPerZone]>0;
+export function rideRoute(b,n){
+  if(n.sub!==0){
+    const room=rooms[b[O.zone]];
+    if(!infinite(b)&&!has(b[O.cleared],room.id))return {locked:true,detail:room.puzzle};
+    const destination=room.id===8?'sewing loft':room.id===9?'clock tower':room.core.toLowerCase();
+    return {locked:false,detail:phase(b,n)>.5?'lower stop':destination};
+  }
+  // The two leaf ferries face opposite ways and both make return trips.
+  if(!infinite(b)&&!has(b[O.cleared],0)&&!has(b[O.gear],Gear.raft)){
+    return {locked:true,detail:'Aim the sprinkler or craft a raft'};
+  }
+  const outbound=(n.goal[2]<n.pos[2])!==(phase(b,n)>.5);
+  return {locked:false,detail:outbound?'Sun lens':'sprinkler'};
+}
 export function context(sim,forXR=false){
   const b=sim.state,id=b[O.near],n=sim.level.nodes[id],t=b[O.targetBuild],z=b[O.zone];
   if(b[O.held]>=0)return {text:z===6?'Drop seed':'Drop marble',alt:'Throw',glyph:'drop'};
@@ -61,7 +80,10 @@ export function context(sim,forXR=false){
   let verb='Use',alt='',detail='',glyph='hand',label=n.name;
   switch(n.kind){
     case K.resource:verb='Collect';glyph='pack';label=label.toLowerCase();break;
-    case K.cache:verb='Open';glyph='box';break;
+    case K.cache:
+      verb='Open';glyph='box';
+      if(b[O.mode]===Mode.expedition)detail=searched(b,n)?'Refill · Already counted':'New cache';
+      break;
     case K.loose:verb='Pick up';break;
     case K.core:verb='Recover';glyph='spark';break;
     case K.secret:verb=sim.room.side&&!has(b[O.cleared],z)?'Sealed ·':'Read';glyph='book';break;
@@ -95,7 +117,13 @@ export function context(sim,forXR=false){
       if(!open)detail='Find the '+sim.room.core.toLowerCase();break;
     }
     case K.anchor:verb='Catch';glyph='hook';break;
-    case K.ride:verb='Board';glyph='arrow';break;
+    case K.ride:{
+      const route=rideRoute(b,n);
+      verb=route.locked?n.sub===0?'Moored ·':'Stopped ·':'Board';
+      glyph=route.locked?'lock':'arrow';
+      detail=route.locked?route.detail:'To the '+route.detail;
+      break;
+    }
     case K.updraft:verb='Ride';glyph='up';break;
     case K.ladder:verb='Climb';glyph='up';break;
     case K.passage:verb='Enter';glyph='arrow';break;
@@ -103,7 +131,7 @@ export function context(sim,forXR=false){
       if(has(b[O.errands],z))verb='Visit';
       else {verb='Help';detail=chapters[z].favor}
       glyph='people';break;
-    case K.checkpoint:verb='Rest at';glyph='radio';break;
+    case K.checkpoint:verb='Rest at';glyph='radio';detail=b[O.checkpoint]===id+1?'Current checkpoint':'Set checkpoint';break;
     case K.finish:verb='Start';glyph='scale';break;
   }
   return {text:verb+' '+label,alt,detail,glyph};
@@ -123,7 +151,7 @@ export function task(sim,pinned=-1){
 export function signal(sim){
   const b=sim.state,r=sim.room;
   if(r.side){
-    if(has(b[O.secrets],r.id))return r.benefit;
+    if(has(b[O.secrets],r.id))return shortcut(b,r)?'Your letter opens the postal hatch in '+chapters[r.parent].place+'. Take the shortcut from your journal.':r.benefit;
     return has(b[O.cleared],r.id)?r.solved:r.radio;
   }
   if(story(b)||b[O.mode]===Mode.puzzle){
@@ -145,8 +173,10 @@ export function notice(sim){
   const b=sim.state,idx=b[O.notice],a=b[O.arg],q=b[O.qty],r=sim.room,n=sim.level.nodes;
   const item=items[a]??'Field note',animal=species[a]?.nickname;
   const dial=n.find(x=>x.kind===K.control&&x.sub===a);
+  const camp=b[O.checkpoint]===1?'your camp':n[b[O.checkpoint]-1]?.name||'the entrance';
   const readings={
     [Msg.got]:'+'+q+'  '+item,
+    [Msg.cache]:(a?'Tin refilled':'New cache')+' · '+q+' / 3 found',
     [Msg.need]:'Need '+q+' more · '+item,
     [Msg.made]:gear[a]?.name+' · Rank '+q,
     [Msg.duplicate]:'Already at maximum rank',
@@ -164,18 +194,19 @@ export function notice(sim){
     [Msg.found]:r.friend+' remembers you',
     [Msg.core]:r.core+' recovered · '+q+' / '+chapters.length,
     [Msg.hit]:'−'+a+' health',
-    [Msg.rescue]:'Rescued at camp',
+    [Msg.rescue]:'Rescued at '+camp,
     [Msg.hunger]:'Low energy · Eat a seed',
     [Msg.rest]:'Rested · New checkpoint',
     [Msg.eat]:'Seed eaten · Energy restored',
     [Msg.full]:'No room for more '+item.toLowerCase(),
     [Msg.ready]:'Parallax Engine ready',
     [Msg.move]:dial?.name+' · '+(dial?.amount===2?q?'On':'Off':q),
-    [Msg.lever]:'Power up the machine first',
+    [Msg.lever]:r.id===0?'Aim the red sprinkler at the yellow paddle':'Power up the machine first',
     [Msg.fixed]:q===3?'Repaired together':r.signal||powerNames[r.id],
     [Msg.dropped]:r.id===6?'Seed released':'Marble released',
     [Msg.secret]:'Note found · '+r.note,
-    [Msg.returning]:'Back in place',
+    [Msg.returning]:a===2?'Crossing interrupted · Safe at '+camp:a===1?'Back at '+camp:
+      r.id===6?'Loose seeds recalled':n.some(x=>x.kind===K.loose)?'Marble recalled':'Nothing to recall',
     [Msg.aim]:'Centre a creature in your view',
     [Msg.swing]:'Grapple caught · Use again to release',
     [Msg.out]:'Nothing nearby',
@@ -194,7 +225,7 @@ export function notice(sim){
     [Msg.challenge]:'Challenge complete!',
     [Msg.give]:'Received '+neighbours[r.id]?.keepsake,
     [Msg.chat]:r.friend,
-    [Msg.saved]:'Checkpoint saved',
+    [Msg.saved]:'Checkpoint saved · '+camp,
     [Msg.tryAgain]:'The marble missed · Try another route',
     [Msg.unlandable]:'Choose a closer landing spot',
     [Msg.noRoom]:'Find more space to build',

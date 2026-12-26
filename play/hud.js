@@ -3,7 +3,7 @@ import { icons, icon } from '../ui/icons.js';
 import { thumb } from '../ui/thumb.js';
 import { Out as O, Layout as L, Gear, Kind as K, Mode, Msg } from '../schema.js';
 import { sizes, modes, chapters, has, structures } from '../content.js';
-import { context, statusText, millimetres, task, signal, notice, isVisible, story } from '../ui/guide.js';
+import { context, statusText, millimetres, task, signal, notice, isVisible, story, shortcut } from '../ui/guide.js';
 import { project, clamp } from '../engine/view.js';
 
 const $=id=>document.getElementById(id);
@@ -54,7 +54,13 @@ export class HUD {
     const {sim}=this.g,b=sim.state;
     this.pinned=-1;
     this.actions='';this.resample=0;
-    if(!resumed||b[O.timer]<7)this.say(signal(sim),story(b)?[5,11].includes(sim.room.id)?'Nix':'Pip':modes[b[O.mode]].name);
+    const post=shortcut(b,sim.room);
+    if(resumed&&b[O.notice]===Msg.returning&&b[O.arg]===2)this.message(notice(sim),4);
+    else if(post&&sim.room.side)this.say(signal(sim),post.reward);
+    else if(!resumed||b[O.timer]<7)this.say(signal(sim),story(b)?[5,11].includes(sim.room.id)?'Nix':'Pip':modes[b[O.mode]].name);
+    else if(post)this.message(post.reward+' · Postal shortcut in journal',4);
+    else if(has(b[O.cleared],sim.room.id))this.message(sim.room.place+' · '+task(sim),4);
+    else if(b[O.mode]===Mode.expedition)this.message(b[O.amount]+' / 3 caches found · Follow the compass',4);
     else this.message(sim.room.place+' · Welcome back');
     this.helpTime=b[O.timer]<35?18:0;
     this.hidden=false;
@@ -68,7 +74,11 @@ export class HUD {
     if(n===Msg.scanned)this.pinned=b[O.arg];
     if(n===Msg.chat){this.messageTime=0;this.radioTime=0;return}
     if(n!==Msg.came&&!(n===Msg.move&&this.g.immersive?.direct))this.message(notice(sim),n===Msg.core?3.1:1.85,type?thumb(type,b[O.arg]):'');
-    if(n===Msg.secret){this.say(r.secret,r.note);if(r.side)this.message(r.reward+' · '+r.benefit,5.8)}
+    if(n===Msg.cache)this.pinned=-1;
+    if(n===Msg.secret){
+      this.say(r.secret,r.note);
+      if(r.side)this.message(r.reward+' · '+(shortcut(b,r)?'Postal shortcut in journal':r.benefit),5.8);
+    }
     if(n===Msg.core&&story(b))this.say(r.story,'Field journal');
     if(n===Msg.fixed)this.say(r.solved,[5,11].includes(sim.room.id)?'Nix':'Pip');
     if(n===Msg.give){this.pinned=-1;this.say(favour(sim).perk,r.friend)}
@@ -131,7 +141,7 @@ export class HUD {
     const p=b[O.moving]>0?null:context(sim);
     const e=$('context');
     $('crosshair').classList.toggle('ready',!!p&&!p.disabled);
-    show(e,!!p&&prefs.labels);
+    show(e,!!p&&prefs.labels&&(!p.disabled||b[O.target]===b[O.near]));
     show($('other'),!!p?.alt);
     set($('other'),icon(b[O.held]>=0?'send':'rotate',23));
     if(!p)return;
@@ -171,6 +181,8 @@ export class HUD {
   update(dt){
     const g=this.g,{sim,prefs}=g,b=sim.state;
     this.messageTime-=dt;this.helpTime-=dt;this.radioTime-=dt;this.resample-=dt;
+    // A corrected aim can land long before the last warning times out.
+    if(this.messageTime>0&&b[O.moving]&&[Msg.slip,Msg.blocked,Msg.unlandable].includes(b[O.notice])&&this.toast===notice(sim))this.messageTime=0;
     if(g.immersive)return;
     $('hurt').style.opacity=b[O.danger]*.75;
     $('blink').style.opacity=clamp(b[O.blink]*5,0,1);

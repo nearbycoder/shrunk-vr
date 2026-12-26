@@ -135,7 +135,10 @@ export const dailySeed=(date=new Date())=>Math.floor(date.getTime()/86400000);
 export function objective(b,nodes){
   const room=rooms[b[O.zone]], mode=b[O.mode];
   if(room.side){
-    if(has(b[O.secrets],room.id))return 'Return to '+chapters[room.parent].name;
+    if(has(b[O.secrets],room.id)){
+      const target=nodes[b[O.target]];
+      return target?.kind===Kind.ride?'Ride the '+target.name.toLowerCase()+' back':'Return to '+chapters[room.parent].name;
+    }
     if(has(b[O.cleared],room.id))return nodes[b[O.target]]?.kind===Kind.ride?'Ride the '+nodes[b[O.target]].name.toLowerCase():'Read “'+room.note+'”';
     const progress=b[O.progress];
     return room.puzzle+(progress?' · '+progress+' / '+(room.id===6?2:3):'');
@@ -149,6 +152,8 @@ export function objective(b,nodes){
   if(mode===Mode.relax) return 'Explore at your own pace';
   if(b[O.end]>=5)return 'Revisit the neighbourhood';
   if(has(b[O.cores],room.id)) return room.id===chapters.length-1?'Return to the Parallax Engine':'Travel to '+chapters[room.id+1].name;
-  if(has(b[O.cleared],room.id))return nodes[b[O.target]]?.kind===Kind.ride?'Ride the '+nodes[b[O.target]].name.toLowerCase():'Recover the '+room.core.toLowerCase();
+  const target=nodes[b[O.target]];
+  if(target?.kind===Kind.ride)return 'Ride the '+target.name.toLowerCase();
+  if(has(b[O.cleared],room.id)||room.id===0&&target?.kind===Kind.core)return 'Recover the '+room.core.toLowerCase();
   return room.puzzle;
 }

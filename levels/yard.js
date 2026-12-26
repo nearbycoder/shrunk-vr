@@ -8,7 +8,10 @@ import {pencil,button,bottleCap,lamp} from './construction.js';
 const greens=[0x558427,0x719c27,0x366e23,0x628621,0x90ad31,0x346e33,0x286137];
 function tuft(k,x,z,size,short=false){
   const r=k.rng;
-  const reserved=Math.hypot(x-9.54,z+10.1)<3.41||Math.hypot(x-17,z+14.6)<8.21;
+  // Keep the climb and the chip beside the pencil clear, without changing
+  // the random sequence that places the rest of the garden.
+  const reserved=Math.hypot(x-9.54,z+10.1)<3.41||Math.hypot(x-17,z+14.6)<8.21||
+    x>6.65&&x<17.65&&z>11.1&&z<16.6;
   for(let j=0;j<(short?5:8);j++){
     const h=size*r(.47,1.16),w=h*r(.071,.18);
     const c=choose(r,greens),pos=[x+r(-.53,.53),-.08,z+r(-.53,.53)],depth=h*r(.42,1.2),q=rot(r(-.27,.36),r(0,tau),r(-.38,.38));
@@ -79,7 +82,9 @@ function sprinkler(k){
   for(let i=0;i<=19;i++)points.push([-1.65-1.67*i,.419,7.97+1.58*Math.sin(i*.58)]);
   k.cord(points,1.16,0x319967,M.rubber);
   for(let i=0;i<5;i++)k.rod([-2.52-i*.17,.56,8.197],1.29,.126,brass,M.metal,qz(pi/2));
-  k.wall([-1.66,.8,8.55],[1.51,1.67,.79]);
+  // The hub projects past the body. Keep the back edge at 8.155 and
+  // stop the player's eyes in front of the brass stud at 9.595.
+  k.wall([-1.66,.8,8.885],[1.51,1.67,1.46]);
   // The winch carries the two towing lines past thread guides on each bank.
   k.cord([[-.759,1.24,2.196],[-.73,.876,4.793],[-.732,.953,5.04]],.043,0xf6d1a3,M.linen);
   for(const z of [-4.81,4.81]){
@@ -160,7 +165,9 @@ export function create(room,seed,mode){
   k.soft([-19,1.39,-18],[7.3,4.36,8.32],0xe45432,M.lacquer,rot(-.36,.47,.17));
   k.ring([-17.68,2.74,-14.03],3.02,ink,M.rubber,qx(pi/2));
   k.ring([-21.67,2.52,-15.055],2.71,ink,M.rubber,qx(pi/2));
-  pencil(k,[12.1,1.09,13.04],10,1.39,rot(.18,.5,1.69));
+  // Lay the barrel along its handhold. Cotton windings mark the grip.
+  pencil(k,[11.75,.61,13.18],5.8,1.3,qz(pi/2));
+  for(const x of [9.16,9.26,9.74,9.84])k.rod([x,.61,13.18],1.36,.076,ivory,M.linen,qz(pi/2));
   k.wall([12.1,.66,13.18],[7.9,1.2,1.33]);
   button(k,[13,.29,-12],2.18,0x158a98);
   // Hollow arch, with room to walk underneath. The two routes through

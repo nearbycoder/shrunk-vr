@@ -116,6 +116,7 @@ export class Simulation {
     return this.state.subarray(index,index+3);
   }
   get visibleCount(){return this.level.nodes.length}
+  blinkError(dest){return this.x.e.shrunk_blink_error(this.x.h,...dest)}
   command(action,arg=-1,other=0){
     const c=this.controls;
     c[C.action]=action;c[C.arg]=arg;c[C.arg2]=other;
