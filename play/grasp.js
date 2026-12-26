@@ -80,6 +80,8 @@ export class Grasp {
     h.aim=input.aim||{p:h.palm,q:h.wrist.q,d:rotate(h.wrist.q,[0,0,-1])};
     h.ray=space.ray(h.aim);
     const down=!!(input.buttons&(A.BTN_TRIGGER|A.BTN_SQUEEZE));
+    // A hand may come back still pinched after a cancelled step or turn.
+    if(h.waitOpen&&input.joint){h.waitOpen=down;h.grab=down}
     h.pressed=down&&!h.grab;h.released=!down&&h.grab;h.grab=down;
   }
   world(p){return this.xr.space.position(p)}
