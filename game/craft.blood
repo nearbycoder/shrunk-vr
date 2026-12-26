@@ -13,6 +13,14 @@ fn Game.reward(mut g: Game, id: u32, qty: u32) {
     g.p.inventory[i] = std.num.min(g.p.capacity(), g.p.inventory[i] + qty)
 }
 
+fn Game.caches(g: Game) -> u32 {
+    let found = 0u32
+    for n in g.nodes {
+        if n.kind == KIND_CACHE && g.p.crops[g.p.crop(n.tag)] > 0.0 { found += 1 }
+    }
+    found
+}
+
 fn Game.harvest(mut g: Game, index: u32) {
     let j = index.to_u64()
     let n = g.nodes[j]
@@ -30,9 +38,13 @@ fn Game.harvest(mut g: Game, index: u32) {
     }
     g.p.gathered += amount
     let crop = g.p.crop(n.tag)
+    let refill = g.p.crops[crop] > 0.0
     g.p.crops[crop] = g.p.timer + (if n.kind == KIND_CACHE { 160.0 } else if g.p.mode == MODE_SURVIVAL { 65.0 } else { 38.0 })
     g.nodes[j].visible = false
-    g.tell(MSG_GOT,n.sub,amount)
+    if n.kind == KIND_CACHE && g.p.mode == MODE_EXPEDITION {
+        if g.pinned == index { g.pinned = NONE }
+        g.tell(MSG_CACHE,if refill { 1 } else { 0 },g.caches())
+    } else { g.tell(MSG_GOT,n.sub,amount) }
     g.change()
 }
 

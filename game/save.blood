@@ -1,8 +1,21 @@
 namespace shrunk
 
-fn Journey.load(mut p: Journey, b: [f32]) {
+fn Game.load(mut g: Game, b: [f32]) {
     if b.len() < LAYOUT_SAVE_WORDS || b[OUT_VERSION] != 1.0 { return }
     for i in 0..LAYOUT_SAVE_WORDS { if !b[i].is_finite() || b[i].abs() > 100000000.0 { return } }
+    g.p.load(b)
+    // The save holds a traveller's position, but not the deck, rope or hand
+    // that was supporting it. An interrupted crossing is a free trip to camp.
+    if b[OUT_MOVING] > 0.0 || b[OUT_HANG] > 0.0 || b[OUT_LENGTH] > 0.0 ||
+        (b[OUT_CROSS] > 0.0 && !g.p.geared(GEAR_RAFT)) ||
+        (b[OUT_RIDING] >= 0.0 && b[OUT_GROUND] == 0.0) {
+        g.p.pos = g.p.spawn
+        g.p.size = SIZE_ANT
+        g.tell(MSG_RETURNING,2)
+    }
+}
+
+fn Journey.load(mut p: Journey, b: [f32]) {
     p.read_fields(b)
     p.pos = xyz(b, OUT_X)
     p.spawn = xyz(b, OUT_SPAWN_X)

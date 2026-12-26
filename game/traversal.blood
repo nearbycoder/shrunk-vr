@@ -144,6 +144,22 @@ fn Node.dock(n: Node) -> math.Vec3 {
     n.goal
 }
 
+// The river has a leaf on each bank. The single-car routes share one
+// platform, so keep it upstairs when restoring a traveller on the far side.
+fn Game.park_rides(mut g: Game) {
+    let p = g.p.pos
+    for i in 0..g.nodes.len() {
+        let n = g.nodes[i]
+        if n.kind != KIND_RIDE { continue }
+        let far = n.sub != 0 && p.y >= n.goal.y-0.3 && p.distance(n.goal) < p.distance(n.home)
+        n.pos = if far { n.dock() } else { n.home }
+        n.state = flag(far)
+        n.stride = n.state
+        n.time = 0.0
+        g.nodes[i] = n
+    }
+}
+
 fn Node.seat(n: Node, scale: f32) -> math.Vec3 {
     if n.sub == 3 {
         if scale > 1.05 { return n.pos.add(v(0.0,0.52,2.45)) }
@@ -211,6 +227,10 @@ fn Game.rescue(mut g: Game, lost: bool) {
     g.detach()
     g.p.pos = g.p.spawn
     g.p.size = SIZE_ANT
+    g.park_rides()
+    g.hanging = false
+    g.grounded = false
+    g.grace = 0.0
     g.vel = math.Vec3.ZERO
     g.wet = 0.0
     g.invuln = 4.0
@@ -224,7 +244,7 @@ fn Game.rescue(mut g: Game, lost: bool) {
             for i in 0..13u64 { g.p.inventory[i] = g.p.inventory[i] / 2 }
         }
         g.tell(MSG_RESCUE)
-    } else { g.tell(MSG_RETURNING) }
+    } else { g.tell(MSG_RETURNING,1) }
     g.change()
 }
 
@@ -385,9 +405,12 @@ fn Game.motion(mut g: Game, dt: f32, c: [f32]) {
     let floor = g.floor(g.p.pos,old.y+stairs+0.01,r)
     g.grounded = trial.y <= floor + 0.001 && g.vel.y <= 0.0
     if g.grounded {
-        if g.vel.y < -14.5*speed_scale && !g.comfort && !drive { g.hurt(18.0) }
-        g.vel.y = 0.0
         g.p.pos.y = floor
+        if g.vel.y < -14.5*speed_scale && !g.comfort && !drive {
+            g.hurt(18.0)
+            if !g.grounded { return }
+        }
+        g.vel.y = 0.0
     } else { g.p.pos.y = std.f32.min(50.0,trial.y) }
     g.p.distance += flat(g.p.pos.sub(old)).length()
     let cost = if g.climbing { 18.0f32 } else if g.gliding { 7.0 } else if run && !drive { 9.0 } else { -12.0 }

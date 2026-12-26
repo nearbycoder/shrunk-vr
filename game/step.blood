@@ -3,22 +3,27 @@ namespace shrunk
 fn Game.conditions(mut g: Game, dt: f32) {
     let p = g.p.pos
     let flooded = false
+    let bank = 1.0f32
     for n in g.nodes {
         if n.kind == KIND_WATER && n.visible && inside(p,n.pos,n.half,0.0) && p.y < n.pos.y+n.half.y+0.05 && g.riding == NONE {
             flooded = true
+            bank = if p.z < n.pos.z { -1.0 } else { 1.0 }
         }
     }
     if flooded && g.duration == 0.0 && !g.p.geared(GEAR_RAFT) && g.p.size < SIZE_INSECT {
-        if g.wet == 0.0 { g.tell(MSG_SLIP) }
+        if g.wet == 0.0 && g.slip_wait == 0.0 {
+            g.tell(MSG_SLIP)
+            g.slip_wait = 2.5
+        }
         g.wet += dt
         // Light players are swept to the nearer bank. A raft floats above the
         // current, and an insect-sized traveller can wade.
         let flow = if g.p.size == SIZE_MICRO { 10.5 } else { 7.4 }
         g.vel.x = g.vel.x * 0.91 + 0.25
-        g.vel.z = std.f32.max(g.vel.z,flow)
+        g.vel.z = bank * std.f32.max(g.vel.z*bank,flow)
         if g.wet >= 2.0 && !g.p.calm() {
             g.hurt(10.0)
-            g.rescue(false)
+            if g.wet > 0.0 { g.rescue(false) }
         }
     } else { g.wet = if flooded && g.p.geared(GEAR_RAFT) { 0.01 } else { 0.0 } }
     if !g.safe && !g.p.calm() && g.p.size != SIZE_HUMAN {
@@ -57,8 +62,7 @@ fn Game.goals(mut g: Game) {
         g.amount = count(g.p.photos) - (if g.arachno && has(g.p.photos,SPECIES_SPIDER) { 1u32 } else { 0u32 })
     } else if p == MODE_EXPEDITION {
         g.goal = 3
-        g.amount = 0
-        for n in g.nodes { if n.kind == KIND_CACHE && g.p.crops[g.p.crop(n.tag)] > 0.0 { g.amount += 1 } }
+        g.amount = g.caches()
     } else if p == MODE_DAILY {
         g.goal = 3
         let quota = 4 + g.challenge
@@ -118,6 +122,7 @@ fn Game.step(mut g: Game, c: [f32]) {
         g.danger = std.f32.max(0.0,g.danger-dt)
         g.invuln = std.f32.max(0.0,g.invuln-dt)
         g.cooldown = std.f32.max(0.0,g.cooldown-dt)
+        g.slip_wait = std.f32.max(0.0,g.slip_wait-dt)
         g.bodies(dt,c)
         g.machinery(dt)
         g.moving_parts(dt)

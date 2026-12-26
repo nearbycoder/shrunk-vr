@@ -91,6 +91,7 @@ fn Game.select(mut g: Game) {
         if extra {
             if n.kind == KIND_SECRET && g.p.solved() { cost = 20.0 }
             if n.kind == KIND_EXIT && unlocked { cost = 1.0 }
+            if n.kind == KIND_RIDE && unlocked && n.state == 1.0 && n.time == 0.0 && g.p.pos.y >= n.goal.y-0.3 { cost = 0.5 }
             if !g.p.solved() && n.kind == KIND_LOOSE && g.held == NONE && n.state < 0.5 { cost = d*0.01 }
             if !g.p.solved() && n.kind == KIND_SCALE_PAD && g.p.system(n.sub) == 0 { cost = d*0.01 }
         }
@@ -98,7 +99,7 @@ fn Game.select(mut g: Game) {
         if !extra && n.kind == KIND_EXIT && n.sub == g.p.zone+1 && unlocked { cost = 1.0 }
         if n.kind == KIND_FINISH && unlocked { cost = 1.0 }
         if g.p.mode == MODE_SAFARI && n.kind == KIND_CRITTER && !has(g.p.photos,n.sub) { cost = d*0.02 }
-        if g.p.mode == MODE_EXPEDITION && n.kind == KIND_CACHE { cost = d*0.02 }
+        if g.p.mode == MODE_EXPEDITION && n.kind == KIND_CACHE && g.p.crops[g.p.crop(n.tag)] == 0.0 { cost = d*0.01 }
         if g.pinned == i.to_u32() { cost = -10.0 }
         if g.pinned == FAVOUR {
             if n.kind == KIND_FRIEND { cost = -5.0 }
@@ -137,6 +138,18 @@ fn Game.visit(mut g: Game, zone: u32, fast: bool) {
     g.next_zone = zone
     g.next_door = 0
     g.detach()
+}
+
+// A letter lets the journal use the same arrival as its physical post tunnel.
+// Visiting the room alone still only opens ordinary entrance travel.
+fn Game.post(mut g: Game, zone: u32) {
+    let side = zone + g.zone_count
+    if zone >= g.zone_count || side >= g.room_count || !has(g.p.secrets,side) || !has(g.p.visited,side) {
+        g.tell(MSG_LOCKED,zone)
+        return
+    }
+    g.visit(zone,true)
+    if g.next_zone != NONE { g.next_door = LAYOUT_BUILD_SLOTS.to_u32()+1+side }
 }
 
 fn Game.finish(mut g: Game, ending: u32) {
@@ -294,7 +307,10 @@ fn Game.action_now(mut g: Game, c: [f32]) {
         ACT_TOSS => g.toss(c)
         ACT_STROKE => g.stroke(arg)
         ACT_TELEPORT => g.blink_to(xyz(c,CONTROL_TARGET_X))
-        ACT_TRAVEL => g.visit(arg,true)
+        ACT_TRAVEL => {
+            if other == 1.0 { g.post(arg) }
+            else { g.visit(arg,true) }
+        }
         ACT_EAT => {
             if g.p.inventory[ITEM_SEED.to_u64()] == 0 && !g.p.infinite() { g.tell(MSG_NO_SEED); return }
             if !g.p.infinite() { g.p.inventory[ITEM_SEED.to_u64()] -= 1 }

@@ -331,6 +331,7 @@ const MSG_GUST: u32 = 77
 const MSG_CARRY: u32 = 78
 const MSG_PETTED: u32 = 79
 const MSG_TIRED: u32 = 80
+const MSG_CACHE: u32 = 81
 
 const OUT_VERSION: u64 = 0
 const OUT_MODE: u64 = 1

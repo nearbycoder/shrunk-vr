@@ -163,6 +163,7 @@ struct Game {
     climbing: bool = false
     gliding: bool = false
     wet: f32 = 0.0
+    slip_wait: f32 = 0.0
     blink: f32 = 0.0
     danger: f32 = 0.0
     invuln: f32 = 0.0

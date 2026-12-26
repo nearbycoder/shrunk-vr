@@ -1,5 +1,5 @@
 import { Kind as K, Out as O, Size } from '../schema.js';
-import { S, M, qx, qy, pi, tau, brass, zero, identity } from '../levels/kit.js';
+import { S, M, qx, qy, pi, tau, brass, ink, zero, identity } from '../levels/kit.js';
 import { timer } from '../levels/people.js';
 import { add, sub, mul, norm, rotate, qmul, clamp } from '../engine/view.js';
 import { floorAt, panelHit } from './space.js';
@@ -17,6 +17,16 @@ export class Pip {
     this.stand=null;this.squash=0;this.words='';this.talk=0;this.idle=0;this.busy=0;this.path=[];
     const {props}=xr;
     props.model(Slot.pip,1,'pip',(k,at)=>loose(k,at(0),1,timer,[0,.865,0]));
+    // When the timer walks with us, leave a little lantern at the same grip.
+    props.model(Slot.camp,1,'camp',(k,at)=>k.bind(at(0),()=>{
+      k.bezel([0,-.734,0],1.17,.259,0xb63023,M.enamel);
+      k.bezel([0,-.53,0],.97,.132,brass,M.metal);
+      k.rod([0,-.08,0],.71,.81,0xffcb55,M.glow);
+      for(const x of [-.3,.3])for(const z of [-.3,.3])k.rod([x,-.08,z],.061,.84,ink,M.metal);
+      k.bezel([0,.344,0],.97,.132,brass,M.metal);
+      k.bezel([0,.464,0],.784,.138,0xb63023,M.enamel);
+      k.ring([0,.709,0],.44,brass,M.metal,qx(pi/2));
+    }));
     props.model(Slot.stand,1,'stand',(k,at)=>k.bind(at(0),()=>{
       for(const y of [.07,.93])k.bezel([0,y,0],1,.14,0xb06a34,M.timber);
       k.rod([0,.5,0],.7,.76,0xd8482f,M.fabric);
@@ -31,15 +41,14 @@ export class Pip {
       });
     });
   }
-  // The camp figure steps aside while Pip walks with you.
-  get away(){return this.on}
   get size(){return TALL*this.xr.space.scale*this.grow}
   get key(){return add(this.p,[0,this.size*1.72,0])}
   get mouth(){return add(this.p,[0,this.size*.9,0])}
   appear(p,stand=null){
+    this.camp=this.g.sim.level.nodes.find(n=>n.kind===K.checkpoint);
     this.on=true;this.grow=0;this.stand=stand;this.p=p;this.jump=null;this.t=0;
   }
-  leave(){this.on=false;this.xr.props.hide(Slot.pip);this.xr.props.hide(Slot.stand);this.xr.props.hide(Slot.trail,6)}
+  leave(){this.on=false;this.leaveQuietly();this.xr.props.hide(Slot.trail,6)}
   hop(to){
     const s=this.xr.space.scale,d=length(sub(to,this.p)),n=Math.max(1,Math.ceil(d/(1.9*s)));
     this.path=Array.from({length:n},(_,i)=>{
@@ -129,10 +138,11 @@ export class Pip {
     const size=this.size,scale=[size*(1+flex),size*(1-flex),size*(1+flex)];
     const lean=this.talk>0?.06*Math.sin(this.t*9):.02*Math.sin(this.t*1.7);
     props.set(Slot.pip,add(this.p,[0,up,0]),qmul(qy(this.yaw),[0,0,Math.sin(lean/2),Math.cos(lean/2)]),scale,true);
+    if(this.camp)props.set(Slot.camp,this.camp.pos,identity,1,true);
     if(this.stand)props.set(Slot.stand,this.stand.p,identity,[this.stand.d*this.grow,this.stand.h*this.grow,this.stand.d*this.grow],true);
     else props.hide(Slot.stand);
   }
-  leaveQuietly(){this.xr.props.hide(Slot.pip);this.xr.props.hide(Slot.stand)}
+  leaveQuietly(){this.xr.props.hide(Slot.pip);this.xr.props.hide(Slot.camp);this.xr.props.hide(Slot.stand)}
   // A line of floating pointers over the ground, and a ring at the end.
   trail(to){
     const {props,xr}=this,s=xr.space.scale;

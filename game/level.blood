@@ -120,12 +120,14 @@ fn Game.level(mut g: Game, mut w: bxr.World, b: [f32]) {
     g.route = NONE
     g.vehicle = NONE
     g.duration = 0.0
+    if restore { g.park_rides() }
     g.pinned = NONE
     g.probe = NONE
     g.drone = g.p.pos.add(v(1.69,2.14,0.78).scale(g.p.scale()))
     g.rotor = 0.0
     g.tether = 0.0
     g.wet = 0.0
+    g.slip_wait = 0.0
     g.blink = 0.0
     g.danger = 0.0
     g.invuln = 2.0
@@ -142,7 +144,7 @@ pub fn shrunk_command(h: u64, code: u32, data: [f32], mut report: [f32]) {
     let (lease, s) = open(h)
     match code {
         1 => s.game.configure(data)
-        2 => s.game.p.load(data)
+        2 => s.game.load(data)
         3 => s.game.level(mut s.world, data)
         4 => s.game.scene.assemble(mut s.world, data, true)
         5 => { if data.len() >= 39 { s.game.step(data) } }

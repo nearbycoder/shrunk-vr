@@ -153,6 +153,7 @@ export class Pack {
       case 'pin':this.close();g.act(Act.pin,id);return;
       case 'probe':this.close();g.act(Act.probe,id);return;
       case 'visit':this.close();g.act(Act.travel,id);return;
+      case 'shortcut':this.close();g.act(Act.travel,id,1);return;
       case 'time':this.close();g.act(Act.changeTime,-1,id);return;
       case 'end':this.close();g.act(Act.end,id);return;
       case 'reset':case 'eat':case 'recall':case 'recycle':

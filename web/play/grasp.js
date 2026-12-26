@@ -1,7 +1,7 @@
 import * as A from '../bxr/abi.js';
 import { Act, Build, Control as C, Gear, Item, Kind as K, Layout as L, Msg, Out as O, Size, Species } from '../schema.js';
 import { chapters, gear, has, items, sizes, species } from '../content.js';
-import { ferry, infinite, isMount, isVisible, phase, point as nodeAt } from '../ui/guide.js';
+import { rideRoute, searched, infinite, isMount, isVisible, phase, point as nodeAt } from '../ui/guide.js';
 import { pickup } from '../levels/props.js';
 import { M } from '../levels/kit.js';
 import { equipment } from '../levels/tools.js';
@@ -88,7 +88,6 @@ export class Grasp {
     const b=this.b;
     if(!reachable.has(n.kind)&&!(n.kind===K.updraft&&n.flags&4))return false;
     if(!isVisible(b,n)||n.kind===K.loose&&(phase(b,n)>.5||n.id===b[O.held]))return false;
-    if(n.kind===K.checkpoint&&this.xr.pip?.away)return false;
     if(n.kind===K.critter&&b[O.riding]===n.sub)return false;
     if(n.kind===K.ride&&b[nodeAt(b,n.id)+6]>0)return false;
     if(n.kind===K.control&&has(b[O.cleared],b[O.zone])&&b[O.zone]!==8&&b[O.zone]!==10)return false;
@@ -610,7 +609,9 @@ export class Grasp {
     const row=text=>({id,title:n.name,text});
     switch(n.kind){
       case K.resource:return row(near?grip+' to pick up':grip+' and pull');
-      case K.core:case K.secret:case K.cache:return row(grip+' and pull');
+      case K.cache:return row(grip+' and pull · '+(searched(b,n)?'Refill':'New cache'));
+      case K.checkpoint:return row(grip+(b[O.checkpoint]===n.id+1?' to rest':' to set checkpoint'));
+      case K.core:case K.secret:return row(grip+' and pull');
       case K.loose:return row(grip+' to lift');
       case K.critter:{
         const s=species[n.sub],tame=has(b[O.tamed],n.sub);
@@ -622,8 +623,7 @@ export class Grasp {
         return row(n.amount>2?near?grip+' and turn':grip+' and twist':near?'Push it':grip+' to switch');
       case K.anchor:return row(grip+' to fire the grapple');
       case K.ride:{
-        if(n.sub!==0)return row(grip+' to climb aboard');
-        const route=ferry(b,n);
+        const route=rideRoute(b,n);
         return row(route.locked?route.detail:grip+' to board · '+route.detail);
       }
       case K.ladder:return row(grip+' to climb');

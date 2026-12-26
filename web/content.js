@@ -135,7 +135,10 @@ export const dailySeed=(date=new Date())=>Math.floor(date.getTime()/86400000);
 export function objective(b,nodes){
   const room=rooms[b[O.zone]], mode=b[O.mode];
   if(room.side){
-    if(has(b[O.secrets],room.id))return 'Return to '+chapters[room.parent].name;
+    if(has(b[O.secrets],room.id)){
+      const target=nodes[b[O.target]];
+      return target?.kind===Kind.ride?'Ride the '+target.name.toLowerCase()+' back':'Return to '+chapters[room.parent].name;
+    }
     if(has(b[O.cleared],room.id))return nodes[b[O.target]]?.kind===Kind.ride?'Ride the '+nodes[b[O.target]].name.toLowerCase():'Read “'+room.note+'”';
     const progress=b[O.progress];
     return room.puzzle+(progress?' · '+progress+' / '+(room.id===6?2:3):'');
