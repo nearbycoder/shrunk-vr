@@ -83,7 +83,7 @@ export ANDROID_SERIAL=emulator-5554
 node tools/native.mjs --built --device
 ```
 
-The native target produces `dist/native/libshrunk.android.so`, `abi.h` and a small command-line player for a deterministic input recording. Tested with Android NDK r27c. Each Android binary is checked for at least 16 KiB LOAD segment alignment. `native/cc-android.sh` comes from [Blood XR](https://github.com/nearbycoder/blood-xr/blob/b2eef948a4778bc56faf9fbfa3a3d546e5b23486/native/cc-android.sh) under its [MIT license](../vendor/blood-xr/LICENSE). It accommodates old NDK versions when compiling LLVM rotate instructions.
+The native target produces `dist/native/libshrunk.android.so`, `abi.h` and a small command-line player for a deterministic input recording. Tested with Android NDK r27c. Each Android binary is checked for at least 16 KiB LOAD segment alignment.
 
 The recorder drives the story through its first ending, visits every side room, rotates mirrors and changes size. It records commands and camera inputs. The C side loads the library, enters Blood on one thread, replays the inputs, compares rolling checksums for reported game state, instance data, draw calls, view matrices, environment, meshes and materials, and frees that instance. A difference fails the test. No precomputed answer is packaged with the game.
 

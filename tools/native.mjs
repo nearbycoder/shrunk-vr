@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { blood,root } from './common.mjs';
 
@@ -44,8 +44,7 @@ if(android){
   if(!tag)throw Error('No NDK toolchain for '+process.platform);
   const bin=join(parent,tag,'bin'),clang=join(bin,'clang');
   const library=join(directory,'libshrunk.android.so'),check=join(directory,'replay.android');
-  process.env.BLOOD_CC=resolve('native/cc-android.sh');
-  process.env.BXR_NDK_CLANG=clang;
+  process.env.BLOOD_CC=clang;
   blood('build','game','--target','android-arm64','--emit','cdylib','-o',library);
   run(clang,[...compile,'--target=aarch64-linux-android29','-Wl,-z,max-page-size=16384','-o',check,'-ldl'],{stdio:'inherit'});
   for(const file of [library,check]){
